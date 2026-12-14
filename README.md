@@ -10,7 +10,16 @@ Dự án phân tích dữ liệu MRI mô phỏng và dự đoán nhãn chẩn đ
 
 ---
 
-## 1. Cấu trúc thư mục
+## 1. Cấu trúc thư mục & Điều hướng nhanh
+
+| Thư mục | Hướng dẫn chi tiết | Mô tả ngắn |
+|---|---|---|
+| [`data/`](data/README.md) | [data/README.md](data/README.md) | 7 tệp CSV gốc (`01`–`06`), 2.175 dòng mỗi bảng |
+| [`docs/`](docs/README.md) | [docs/README.md](docs/README.md) | Tài liệu tham khảo PDF (ADNI, Schaefer 2018, TADPOLE) |
+| [`src/`](src/README.md) | [src/README.md](src/README.md) | Mã nguồn modular (`configs`, `data`, `models`, `evaluation`, `launch_benchmarks`) |
+| [`analyses/`](analyses/README.md) | [analyses/README.md](analyses/README.md) | Script tạo split `SYNTH_ID`, gộp bảng, kiểm định lỗi & vẽ biểu đồ |
+| [`notebooks/`](notebooks/README.md) | [notebooks/README.md](notebooks/README.md) | Notebook đánh số thứ tự (`01`–`04`), nhánh `kaggle/` (`03a`–`03d`) & `legacy_archive/` |
+| [`results/`](results/README.md) | [results/README.md](results/README.md) | Toàn bộ output CSV, cache Kaggle GPU & biểu đồ |
 
 ```text
 entrance_test_dskt/
