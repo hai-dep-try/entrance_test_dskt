@@ -1,0 +1,10 @@
+dataset,features,model,folds,eval_external
+01,C1,dummy_majority,5,false
+01,C1,lr_baseline,5,false
+01,C1,lr_tuned,5,false
+01,C1,rf_default_balanced,5,false
+01,C1,rf_tuned,5,false
+01,C1,et_tuned,5,false
+01,C1,hgb_tuned,5,false
+01,C1,lgbm_tuned,5,false
+01,C1,catboost_tuned,5,false

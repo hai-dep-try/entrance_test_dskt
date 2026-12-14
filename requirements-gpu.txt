@@ -1,0 +1,8 @@
+# Optional GPU dependencies for reproducing Kaggle T4x2 notebooks (notebooks/kaggle/)
+# Note: Precomputed CSV predictions from Kaggle are already cached under results/
+torch>=2.2.0
+tabpfn==10.3.0
+tabicl==2.2.1
+causilo==1.5.1
+pytabkit>=0.1.0
+huggingface_hub>=0.23.0

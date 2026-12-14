@@ -1,0 +1,135 @@
+# ADNI Synthetic Tabular Benchmark (`entrance_test_dskt`)
+
+Dự án phân tích dữ liệu MRI mô phỏng và dự đoán nhãn chẩn đoán bệnh Alzheimer (`CN`, `MCI`, `AD`), được tái cấu trúc theo kiến trúc chuẩn của [LeoGrin/tabular-benchmark](https://github.com/LeoGrin/tabular-benchmark) nhằm đảm bảo khả năng tái lập **100% offline trên CPU**, đồng thời lưu trữ đầy đủ nhánh thực nghiệm **Kaggle GPU T4x2** (`TabPFN v3.5`, `TabICL v2`, `Causilo 1.5`, `RealMLP_TD`, `ModernNCA`).
+
+- **Repository:** `https://github.com/hai-dep-try/entrance_test_dskt.git`
+- **Báo cáo chính:** [report.md](report.md)
+- **Đề bài & tiêu chí chấm:** [guide.md](guide.md)
+- **Seed cố định toàn dự án:** `SEED = 42`
+- **Danh sách phân chia ID chuẩn:** [results/splits/synth_id_splits.csv](results/splits/synth_id_splits.csv) (`dev_01 = 1.740`, `test_01 = 435`, 0 trùng ID; `06_external_hospital.csv = 2.175` ngoại viện độc lập).
+
+---
+
+## 1. Cấu trúc thư mục
+
+```text
+entrance_test_dskt/
+├── README.md
+├── requirements.txt                   # Phiên bản thư viện CPU đã kiểm chứng
+├── requirements-gpu.txt               # Thư viện bổ sung cho nhánh Kaggle GPU
+├── guide.md / report.md / qa_notes.md
+├── data/                              # 7 tệp CSV gốc (tự hỗ trợ cả data/ và data/entrance_test/)
+├── docs/                              # Tài liệu tham khảo (ADNI, Schaefer 2018, TADPOLE)
+├── src/                               # Kiến trúc lõi kiểu LeoGrin/tabular-benchmark
+│   ├── configs/
+│   │   ├── dataset_configs.py         # Đường dẫn, bộ đặc trưng (C1..C5, C2b, All27), SEED=42
+│   │   └── model_configs/             # baseline_config, tree_config, gbdt_config, gpu_models_config
+│   ├── data/                          # loader.py (split theo SYNTH_ID), features.py
+│   ├── models/                        # wrappers.py (CPU), gpu_wrappers.py (GPU), calibration.py
+│   ├── evaluation/                    # metrics.py (Macro-F1, MAUC, BCA, LogLoss, Severe_AD_CN)
+│   ├── launch_benchmarks/
+│   │   ├── sweeps/                    # part3_benchmark_matrix.csv, part4_ablation_matrix.csv
+│   │   ├── launch_benchmarks.py       # Chạy sweep từ CSV
+│   │   └── run_ext06_boosted.py       # Pipeline mở rộng 05 -> 06 (All27 + CatBoost 3-seed + Stacking)
+│   └── run_experiment.py              # CLI chạy 1 thí nghiệm đơn lẻ
+├── analyses/                          # Script sinh split, tổng hợp bảng, phân tích lỗi & vẽ biểu đồ
+│   ├── generate_splits.py
+│   ├── generate_summary_tables.py
+│   ├── error_analysis_report.py
+│   └── generate_figures.py
+├── notebooks/                         # Notebook đánh số thứ tự rõ ràng
+│   ├── 01_eda_and_missingness.ipynb
+│   ├── 02_part3_local_models.ipynb
+│   ├── 04_part4_ext06_error_and_charts.ipynb
+│   ├── kaggle/                        # 03a..03d chạy trên Kaggle GPU T4x2
+│   └── legacy_archive/                # Lưu trữ các notebook gốc ban đầu
+└── results/                           # Toàn bộ output CSV, cache Kaggle GPU & biểu đồ
+```
+
+---
+
+## 2. Cài đặt môi trường
+
+Yêu cầu **Python 3.14.4** (hoặc Python 3.10+ tương thích):
+
+```bash
+git clone https://github.com/hai-dep-try/entrance_test_dskt.git
+cd entrance_test_dskt
+pip install -r requirements.txt
+```
+
+Nếu muốn chạy lại nhánh mô hình nền tảng bảng & mạng nơ-ron trên **Kaggle GPU T4x2**, cài thêm:
+
+```bash
+pip install -r requirements-gpu.txt
+```
+
+*(Đường dẫn dữ liệu mặc định là `data/`. Hệ thống cũng tự nhận diện `data/entrance_test/` hoặc biến môi trường `ENTRANCE_TEST_DATA_DIR`.)*
+
+---
+
+## 3. Hướng dẫn chạy & tái tạo kết quả
+
+### Luồng 1: Chạy 100% trên CPU Local (Khuyên dùng để chấm bài)
+
+1. **Tạo và kiểm tra tập chia `SYNTH_ID` (`SEED = 42`):**
+   ```bash
+   python analyses/generate_splits.py
+   ```
+   Xuất ra `results/splits/synth_id_splits.csv` (`dev_01 = 1.740`, `test_01 = 435`).
+
+2. **Chạy benchmark Phần 3 (`01_mri_summary_dx.csv`, 9 đặc trưng `C1`) gồm `DummyClassifier`, `LR`, `RF`, `ET`, `HGB`, `LightGBM`, `CatBoost`:**
+   ```bash
+   python -m src.launch_benchmarks.launch_benchmarks --sweep src/launch_benchmarks/sweeps/part3_benchmark_matrix.csv --out results/benchmarks/part3_cpu_summary.csv
+   ```
+
+3. **Chạy ablation Phần 4 trên CPU (`C1` → `C5` + `C2b` cho `CatBoost_tuned` & `ET_tuned`):**
+   ```bash
+   python -m src.launch_benchmarks.launch_benchmarks --sweep src/launch_benchmarks/sweeps/part4_ablation_matrix.csv --out results/benchmarks/part4_ablation_cpu_summary.csv
+   ```
+
+4. **Chạy pipeline mở rộng `05 → 06` (`All27` + CatBoost 3-seed + Stacking đa họ mô hình):**
+   ```bash
+   python -m src.launch_benchmarks.run_ext06_boosted
+   ```
+
+5. **Tái tạo bảng tổng hợp, kiểm định phân tích lỗi & biểu đồ báo cáo:**
+   ```bash
+   python analyses/generate_summary_tables.py
+   python analyses/error_analysis_report.py
+   python analyses/generate_figures.py
+   ```
+
+6. **Hoặc chạy 1 cấu hình đơn lẻ bất kỳ qua CLI:**
+   ```bash
+   python -m src.run_experiment --dataset 05 --features C5 --model catboost_tuned --folds 5
+   ```
+
+---
+
+### Luồng 2: Thứ tự chạy Notebook (CPU + Kaggle GPU T4x2)
+
+| Thứ tự | Notebook | Môi trường | Nội dung chính | Cache / Output liên kết |
+|---:|---|---|---|---|
+| **01** | [01_eda_and_missingness.ipynb](notebooks/01_eda_and_missingness.ipynb) | CPU | EDA 7 bảng, đối chiếu `04` vs `05`, kiểm tra nhiễu & `SYNTH_ID` | Khớp Mục 1 & 2 trong `report.md` |
+| **02** | [02_part3_local_models.ipynb](notebooks/02_part3_local_models.ipynb) | CPU | Chạy toàn bộ nhánh CPU Phần 3 trên `01_mri_summary_dx.csv` | `results/benchmarks/part3_cpu_summary.csv` |
+| **03a** | [03a_part3_nn_realmlp_modernnca_gpu.ipynb](notebooks/kaggle/03a_part3_nn_realmlp_modernnca_gpu.ipynb) | Kaggle GPU T4 | `RealMLP_TD`, `ModernNCA_Ens`, `NN_Blend` (Phần 3) | Mục 3.3 trong `report.md` |
+| **03b** | [03b_part3_tfm_tabpfn_tabicl_causilo_gpu.ipynb](notebooks/kaggle/03b_part3_tfm_tabpfn_tabicl_causilo_gpu.ipynb) | Kaggle GPU T4 | `TabPFN v3.5`, `TabICL v2`, `Causilo 1.5` (Phần 3) | `results/tabpfn_test_preds.csv` |
+| **03c** | [03c_part4_ablation_tabpfn_gpu.ipynb](notebooks/kaggle/03c_part4_ablation_tabpfn_gpu.ipynb) | Kaggle GPU T4 | `TabPFN v3.5` Ablation `C2a`, `C3`, `C4`, `C5` | `results/part4_tabpfn_outputs/` |
+| **03d** | [03d_part4_ext06_tabpfn_gpu.ipynb](notebooks/kaggle/03d_part4_ext06_tabpfn_gpu.ipynb) | Kaggle GPU T4 | `TabPFN v3.5` ngoại viện `05 → 06` | `results/part4_tabpfn_ext06_outputs/` |
+| **04** | [04_part4_ext06_error_and_charts.ipynb](notebooks/04_part4_ext06_error_and_charts.ipynb) | CPU | Giải phẫu 929 lỗi `E1–E5` trên bảng `06` | `results/part4_ext06_outputs/` |
+
+> **Lưu ý:** Toàn bộ kết quả CSV xuất ra từ Kaggle GPU ở bước `03a–03d` đã được lưu sẵn trong `results/`, nên người chấm dùng máy CPU vẫn tái tạo đầy đủ bảng tổng hợp và phân tích lỗi mà không cần bật GPU hay nhập `TABPFN_TOKEN` / `HF_TOKEN`.
+
+---
+
+## 4. Ánh xạ yêu cầu `guide.md` & `report.md`
+
+| Phần trong `guide.md` / `report.md` | Mã nguồn / Notebook tái lập | Tệp kết quả đầu ra |
+|---|---|---|
+| Mục 1 & 2 (EDA, từ điển cột, thiếu `04` vs `05`, nhiễu) | `notebooks/01_eda_and_missingness.ipynb` | Số liệu đối chiếu trong `report.md` |
+| Mục 3.2 (Chia tập `dev_01`/`test_01` theo `SYNTH_ID`) | `analyses/generate_splits.py` | `results/splits/synth_id_splits.csv` |
+| Mục 3.3 (30 mô hình + Majority Baseline trên `01`) | `src/launch_benchmarks/sweeps/part3_benchmark_matrix.csv`, `notebooks/kaggle/03a..03b` | `results/benchmarks/part3_cpu_summary.csv`, `results/tabpfn_test_preds.csv` |
+| Mục 3.4 (Kiểm định Mann-Whitney U lỗi TabPFN) | `analyses/error_analysis_report.py` | Console report + `results/tabpfn_test_preds.csv` |
+| Mục 4.1 (Ablation `C1–C5 + C2b`) | `src/launch_benchmarks/sweeps/part4_ablation_matrix.csv`, `notebooks/kaggle/03c` | `results/part4_catboost_outputs/`, `results/part4_et_outputs/`, `results/part4_tabpfn_outputs/` |
+| Mục 4.3 (Ngoại viện `05 → 06` & Taxonomy `E1–E5`) | `notebooks/04_part4_ext06_error_and_charts.ipynb`, `src/launch_benchmarks/run_ext06_boosted.py` | `results/part4_ext06_outputs/`, `results/part4_charts/` |
