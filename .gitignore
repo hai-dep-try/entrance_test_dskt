@@ -1,0 +1,12 @@
+# Python & Jupyter
+__pycache__/
+*.py[cod]
+*$py.class
+.ipynb_checkpoints/
+.venv/
+venv/
+*.tmp
+
+# Training artifacts & internal runtime hooks
+catboost_info/
+.github/modernize/

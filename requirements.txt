@@ -1,0 +1,12 @@
+# Tested on Python 3.14.4
+pandas==3.0.5
+numpy==2.4.4
+scipy==1.17.1
+scikit-learn==1.9.0
+catboost==1.2.10
+lightgbm==4.7.0
+xgboost==3.4.1
+optuna==5.1.0
+matplotlib==3.10.9
+seaborn==0.13.2
+jupyter>=1.0.0

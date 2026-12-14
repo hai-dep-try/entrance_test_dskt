@@ -1,0 +1,13 @@
+dataset,features,model,folds,eval_external
+01,C1,catboost_tuned,5,false
+03,C2a,catboost_tuned,5,false
+03b,C2b,catboost_tuned,5,false
+04,C3,catboost_tuned,5,false
+04,C4,catboost_tuned,5,false
+05,C5,catboost_tuned,5,false
+01,C1,et_tuned,5,false
+03,C2a,et_tuned,5,false
+03b,C2b,et_tuned,5,false
+04,C3,et_tuned,5,false
+04,C4,et_tuned,5,false
+05,C5,et_tuned,5,false
