@@ -11,4 +11,5 @@ Các notebook chính được đánh số thứ tự để dễ theo dõi và t�
   - `03b_part3_tfm_tabpfn_tabicl_causilo_gpu.ipynb`: `TabPFN v3.5`, `TabICL v2`, `Causilo 1.5`.
   - `03c_part4_ablation_tabpfn_gpu.ipynb`: `TabPFN v3.5` ablation `C2a`, `C3`, `C4`, `C5`.
   - `03d_part4_ext06_tabpfn_gpu.ipynb`: `TabPFN v3.5` ngoại viện `05 → 06`.
+  - `03e_part4_ext06_tabpfn_thinking_api.ipynb`: `TabPFN Thinking Mode` (`tabpfn-client`, `effort="max"`, `All27`, 5-fold OOF) ngoại viện `05 → 06`.
 - **`legacy_archive/`:** Lưu trữ nguyên vẹn 19 notebook gốc ban đầu để đối chiếu khi cần.

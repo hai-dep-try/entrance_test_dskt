@@ -126,6 +126,7 @@ pip install -r requirements-gpu.txt
 | **03b** | [03b_part3_tfm_tabpfn_tabicl_causilo_gpu.ipynb](notebooks/kaggle/03b_part3_tfm_tabpfn_tabicl_causilo_gpu.ipynb) | Kaggle GPU T4 | `TabPFN v3.5`, `TabICL v2`, `Causilo 1.5` (Phần 3) | `results/tabpfn_test_preds.csv` |
 | **03c** | [03c_part4_ablation_tabpfn_gpu.ipynb](notebooks/kaggle/03c_part4_ablation_tabpfn_gpu.ipynb) | Kaggle GPU T4 | `TabPFN v3.5` Ablation `C2a`, `C3`, `C4`, `C5` | `results/part4_tabpfn_outputs/` |
 | **03d** | [03d_part4_ext06_tabpfn_gpu.ipynb](notebooks/kaggle/03d_part4_ext06_tabpfn_gpu.ipynb) | Kaggle GPU T4 | `TabPFN v3.5` ngoại viện `05 → 06` | `results/part4_tabpfn_ext06_outputs/` |
+| **03e** | [03e_part4_ext06_tabpfn_thinking_api.ipynb](notebooks/kaggle/03e_part4_ext06_tabpfn_thinking_api.ipynb) | Prior Labs API (`tabpfn-client`) | `TabPFN Thinking` (`effort="max"`, `All27`, 5-fold OOF) `05 → 06` | `tabpfn_thinking_outputs/` |
 | **04** | [04_part4_ext06_error_and_charts.ipynb](notebooks/04_part4_ext06_error_and_charts.ipynb) | CPU | Giải phẫu 929 lỗi `E1–E5` trên bảng `06` | `results/part4_ext06_outputs/` |
 
 > **Lưu ý:** Toàn bộ kết quả CSV xuất ra từ Kaggle GPU ở bước `03a–03d` đã được lưu sẵn trong `results/`, nên người chấm dùng máy CPU vẫn tái tạo đầy đủ bảng tổng hợp và phân tích lỗi mà không cần bật GPU hay nhập `TABPFN_TOKEN` / `HF_TOKEN`.
