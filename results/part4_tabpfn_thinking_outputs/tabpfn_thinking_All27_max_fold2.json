@@ -1,0 +1,36 @@
+{
+  "tabpfn_client_version": "0.11.6",
+  "task": "classification",
+  "model_id": "01a279f3-3103-7190-b047-96b9dd04a044",
+  "params": {
+    "average_before_softmax": null,
+    "balance_probabilities": false,
+    "categorical_features_indices": null,
+    "fit_mode": null,
+    "group_col": null,
+    "group_time_col": null,
+    "ignore_pretraining_limits": false,
+    "inference_config": null,
+    "inference_precision": null,
+    "model_path": "v4_default",
+    "n_estimators": null,
+    "paper_version": false,
+    "presets": null,
+    "random_state": 0,
+    "softmax_temperature": null,
+    "text_handling": "advanced",
+    "thinking_effort": "max",
+    "thinking_metric": "log_loss",
+    "thinking_mode": true,
+    "thinking_timeout_s": 2400,
+    "time_col": null
+  },
+  "n_train_rows": 1740,
+  "classes": [
+    0,
+    1,
+    2
+  ],
+  "fit_status": "completed",
+  "pending_prediction": null
+}

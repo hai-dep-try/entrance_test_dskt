@@ -52,7 +52,7 @@
 2. **Phát hiện 2 — Xu hướng teo não & giãn não thất đơn điệu từ CN -> MCI -> AD nhưng chồng lấn mạnh ở MCI:**
    * *Câu hỏi:* Các đặc trưng MRI tổng hợp phân tách 3 giai đoạn bệnh tốt đến đâu?
    * *Bằng chứng:* Trên dev_01, Hippocampus giảm dần (CN: 7.027,5 → MCI: 6.728,1 → AD: 6.432,3), Entorhinal giảm dần (3.615,0 → 3.450,3 → 3.269,2), Ventricles tăng dần (36.464,6 → 40.123,2 → 44.176,8). Tuy nhiên độ lệch chuẩn nội bộ (std của Hippocampus ~458–475) lớn hơn khoảng cách trung bình giữa các lớp (~296–299), và Ventricles bị lệch phải (mean > median).
-   * *Quyết định phân tích:* Chọn Hippocampus, Entorhinal, Ventricles làm đặc trưng cốt lõi; chuẩn hóa thang đo (StandardScaler) do chênh lệch bậc độ lớn tới $10^9$ lần (WholeBrain ~1e6 vs \*_ICV_ratio ~4e-3); dự đoán trước lỗi nhầm sẽ tập trung ở lớp trung gian MCI.
+   * *Quyết định phân tích:* Chọn Hippocampus, Entorhinal, Ventricles làm đặc trưng cốt lõi; chuẩn hóa thang đo (StandardScaler) do chênh lệch bậc độ lớn tới $10^9$ lần (WholeBrain ~1e6 vs \*_ICV_ratio ~4e-3). **Giả thuyết sơ bộ về lỗi (để kiểm chứng ở Phần 3.4, không phải kết luận chắc chắn):** ở mức đơn biến trên Hippocampus, tỷ số khoảng cách trung bình trên độ lệch chuẩn giữa hai lớp liền kề chỉ đạt $\Delta\text{mean}/\text{std} \approx 0{,}63$ (~296–299 so với std ~458–475), nên lớp MCI nằm kẹp giữa bị chồng lấn từ cả hai phía (CN ↔ MCI và MCI ↔ AD), trong khi CN và AD cách nhau gấp đôi (~595, khoảng ~1,3 std). Vì phân tích này chưa xét tương tác đa biến và chưa tính đến ảnh hưởng từ tỷ lệ lớp MCI lớn nhất (44,54%), đây chỉ là giả thuyết trước mô hình hóa để kiểm chứng lại bằng ma trận nhầm lẫn ở Phần 3.4.
 3. **Phát hiện 3 — Đa cộng tuyến giữa thể tích gốc và \*_ICV_ratio & ảnh hưởng ICV theo giới tính:**
    * *Câu hỏi:* Có nên đưa đồng thời cả thể tích gốc và \*_ICV_ratio vào mô hình không?
    * *Bằng chứng:* Tương quan tuyến tính trên dev_01 rất cao (corr(Ventricles, Ventricles_ICV_ratio) = 0,9829, corr(Entorhinal, Entorhinal_ICV_ratio) = 0,8871, corr(Hippocampus, Hippocampus_ICV_ratio) = 0,8371). Đồng thời ICV của Male (1,546e6) lớn hơn Female (1,513e6).
@@ -135,6 +135,7 @@ Tất cả mô hình sử dụng **9 đặc trưng** (AGE, PTGENDER, PTEDUCAT + 
 | **28** | **Baseline LR** ([baseline_lr.ipynb](notebooks/legacy_archive/baseline_lr.ipynb))               | StandardScaler, class_weight="balanced", max_iter=1000                      |       —        |  0.4620 ± 0.0231   |    0.4875     |   0.7225   |   0.5424   |    0.5011     |
 | **29** | **RF_default_none** ([rf_model.ipynb](notebooks/legacy_archive/rf_model.ipynb))                 | n_estimators=300, class_weight=None                                         |     1.0000     |  0.4434 ± 0.0456   |    0.4729     |   0.6971   |   0.4657   |    0.5425     |
 | **30** | **ModernNCA_Ens** ([nn_kaggle.ipynb](notebooks/kaggle/03a_part3_nn_realmlp_modernnca_gpu.ipynb))                 | 5-seed PLR+ResMLP+SNS, default argmax                                       |       —        |  0.4082 ± 0.0361   |    0.4037     |   0.7138   |   0.4315   |    0.5425     |
+| **31** | **DummyClassifier (Majority Baseline)** ([part3_benchmark_matrix.csv](src/launch_benchmarks/sweeps/part3_benchmark_matrix.csv)) | strategy="most_frequent" (lớp phổ biến nhất MCI)                            |       —        |       0.2054       |    0.2056     |   0.5000   |   0.3333   |    0.4460     |
 
 ### 3.4 Phân tích kết quả và phân tích lỗi
 * **So sánh Baseline LR vs. Random Forest trên test_01:**
@@ -267,6 +268,28 @@ Thực thi đúng đề xuất ở Mục 4.2, toàn bộ **3 họ mô hình (`Ta
   1. **Giả thuyết ban đầu về `C4_Native` được kiểm chứng ngược lại:** Cây quyết định (`CatBoost_C4_Native`) sụp đổ nặng trên ngoại viện (`0.4939`, `110` ca `AD ↔ CN`) vì chia nhánh quá phụ thuộc `AMYLOID_PET` (`25.95%` importance), nhưng **`TabPFN_C4_Native` lại giữ vững `0.5555` (`49` ca `AD ↔ CN`)** nhờ cơ chế attention xử lý `NaN` tự nhiên.
   2. **TabPFN v3.5 dẫn đầu toàn diện trên ngoại viện `06`:** `Blend_TabPFN_C5` đạt đỉnh `Macro-F1 = 0.5585`, `TabPFN_C5_IterImp` đạt đỉnh `MAUC = 0.7505`, `Log-Loss = 0.8518` và giảm lỗi `AD ↔ CN` xuống còn **`42` ca**.
   3. **Trần hiệu năng khi thiếu `MMSE`:** Tỷ lệ sửa lỗi cực thấp ở nhóm `E2` (`4.3%–5.7%` ở cả `ET` lẫn `TabPFN`) chứng minh không thể vượt xa trần `Macro-F1 ~ 0.56` trên `06` nếu chỉ dựa vào MRI + CSF/PET mà không có biến đánh giá nhận thức (`MMSE`).
+
+---
+
+### 4.4 Thí nghiệm mở rộng trên `06_external_hospital.csv` (`All27`, `TabPFN v3.5 Thinking Mode` & `GLM + Residual Boosting`)
+
+Để kiểm tra xem liệu việc bổ sung 7 biến thể tích MRI gốc (`All27` = 20 biến `C5` + 7 thể tích thô/`ICV`), bật cơ chế suy luận mở rộng (**`TabPFN v3.5 Thinking Mode`**, `effort="max"`, `thinking_metric="log_loss"`, 5-fold OOF tại [03e_part4_ext06_tabpfn_thinking_api.ipynb](notebooks/kaggle/03e_part4_ext06_tabpfn_thinking_api.ipynb)), hoặc ghép tầng **GLM + Residual Boosting** (5-fold Optuna 2 giai đoạn tại [run_ext06_glm_boosting.py](src/launch_benchmarks/run_ext06_glm_boosting.py)) có phá vỡ được trần `Macro-F1 ~ 0.56` hay không, các mô hình được huấn luyện trên `05_multimodal_missing.csv` ($n = 2.175$) và đánh giá khóa cứng trên `06_external_hospital.csv` ($n = 2.175$, căn chỉnh trung bình `AGE` không giám sát):
+
+| Mô hình / Cấu hình (`All27`, `OOF-Tuned`) | Thiết lập CV | OOF Macro-F1 | OOF MAUC | Ext06 Macro-F1 ↑ | Ext06 MAUC ↑ | Ext06 Log-Loss ↓ | Lỗi `AD ↔ CN` ↓ |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`Blend 0.7×TabPFN v3.5 Thinking + 0.3×CB_3Seed_All27`** | 5-fold / 10-fold | 0.6005 | — | **0.5646** | **0.7621** | — | — |
+| **`Blend_CB3Seed+StackLocal`** ([run_ext06_boosted.py](src/launch_benchmarks/run_ext06_boosted.py)) | 10-fold | 0.5969 | 0.7820 | **0.5646** | 0.7586 | **0.8390** | 51 |
+| **`TabPFN v3.5 Thinking (max)`** ([tabpfn_thinking_summary_All27_max.csv](results/part4_tabpfn_thinking_outputs/tabpfn_thinking_summary_All27_max.csv)) | 5-fold | 0.5990 | 0.7858 | 0.5615 | 0.7611 | 0.8398 | 40 |
+| **`GLM+XGBoost_Optuna`** ([part4_ext06_glm_boosting_summary.csv](results/part4_ext06_outputs/part4_ext06_glm_boosting_summary.csv)) | 5-fold | 0.5992 | 0.7841 | 0.5571 | 0.7515 | 0.8510 | 48 |
+| **`GLM+CatBoost_Optuna`** | 5-fold | 0.5944 | 0.7829 | 0.5548 | 0.7510 | 0.8509 | 45 |
+| **`GLM+LightGBM_Optuna`** | 5-fold | **0.5996** | 0.7841 | 0.5525 | 0.7513 | 0.8498 | 52 |
+| **`GLM_Optuna`** (`IterativeImputer` + ElasticNet) | 5-fold | 0.5941 | 0.7812 | 0.5539 | 0.7496 | 0.8532 | 47 |
+| **`Blend_GLMBoostOpt+TabPFN(0.7)`** | 5-fold | **0.6018** | **0.7867** | 0.5548 | 0.7589 | 0.8410 | **36** |
+
+* **3 kết luận chính từ thí nghiệm mở rộng:**
+  1. **`All27` và `TabPFN v3.5 Thinking (max)` lập kỷ lục mới về chất lượng xác suất:** Đơn mô hình `TabPFN v3.5 Thinking (max)` nâng `Ext06 MAUC` từ `0.7505` (bản thường) lên **`0.7611`** (`Log-Loss = 0.8398`, `AD ↔ CN = 40`). Khi blend với `CB_3Seed_All27_SqrtBal`, `Ext06 MAUC` đạt đỉnh **`0.7621`** (`Macro-F1 = 0.5646`).
+  2. **`GLM + Residual Boosting` cải thiện độ hiệu chuẩn và an toàn lâm sàng:** Tham số tối ưu (`glm_boosting_best_params.json`, lưu tại [glm_boosting_best_params.json](results/part4_ext06_outputs/glm_boosting_best_params.json)) cho thấy cả 3 cây đều chọn `alpha ≈ 0.96–0.99` và độ sâu rất nông (`depth = 2–3`), giúp hạ rõ `Log-Loss` so với `GLM_Optuna` và giảm số ca nhảy cóc `AD ↔ CN` xuống mức thấp kỷ lục **`36` ca** khi ghép `TabPFN v3.5 Thinking`.
+  3. **Củng cố giới hạn thông tin khi khóa `MMSE`:** Ngay cả khi mở rộng lên `All27`, tối ưu Optuna 2 giai đoạn và dùng `TabPFN v3.5 Thinking Mode` ở mức `effort="max"`, `Macro-F1` ngoại viện vẫn hội tụ quanh **`0.56–0.565`**, xác nhận `~0.56–0.57` là ngưỡng giới hạn thông tin (*Bayes error floor*) của dữ liệu bảng `06` khi không có biến nhận thức (`MMSE`).
 
 ---
 
