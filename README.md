@@ -1,7 +1,6 @@
 # ADNI Synthetic Tabular Benchmark (`entrance_test_dskt`)
 
-Dự án phân tích dữ liệu MRI mô phỏng và dự đoán nhãn chẩn đoán bệnh Alzheimer (`CN`, `MCI`, `AD`), được tái cấu trúc theo kiến trúc chuẩn của [LeoGrin/tabular-benchmark](https://github.com/LeoGrin/tabular-benchmark) nhằm đảm bảo khả năng tái lập **100% offline trên CPU**, đồng thời lưu trữ đầy đủ nhánh thực nghiệm **Kaggle GPU T4x2** (`TabPFN v3.5`, `TabICL v2`, `Causilo 1.5`, `RealMLP_TD`, `ModernNCA`).
-
+Dự án phân tích dữ liệu MRI mô phỏng và dự đoán nhãn chẩn đoán bệnh Alzheimer (`CN`, `MCI`, `AD`).
 - **Repository:** `https://github.com/hai-dep-try/entrance_test_dskt.git`
 - **Báo cáo chính:** [report.md](report.md)
 - **Đề bài & tiêu chí chấm:** [guide.md](guide.md)
