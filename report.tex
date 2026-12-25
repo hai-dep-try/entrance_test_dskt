@@ -1,0 +1,554 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage{fontspec}
+\defaultfontfeatures{Ligatures=TeX}
+\setmainfont{Latin Modern Roman}
+\setmonofont{Latin Modern Mono}[Scale=0.92]
+\usepackage[vietnamese]{babel}
+\usepackage[margin=2.0cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,longtable,tabularx,array}
+\usepackage{graphicx,float}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{microtype}
+\usepackage{xcolor}
+\definecolor{nvidiagreen}{HTML}{2E7D32}
+\usepackage[colorlinks=true, linkcolor=nvidiagreen, urlcolor=nvidiagreen, citecolor=nvidiagreen]{hyperref}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\setlist{nosep, leftmargin=1.5em, itemsep=2pt}
+\renewcommand{\arraystretch}{1.15}
+\captionsetup{font=small, labelfont=bf}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+
+\title{\textbf{Báo cáo Phân tích Dữ liệu MRI Mô phỏng\\và Dự đoán Nhãn Chẩn đoán (DX)}}
+\author{Mã nguồn tái lập: \texttt{entrance\_test\_dskt} (\texttt{SEED = 42})}
+\date{Tháng 12 2026}
+
+\begin{document}
+\maketitle
+
+\noindent\textbf{Mã nguồn / Notebook tái lập:} \texttt{notebooks/01\_eda\_and\_missingness.ipynb} (\texttt{SEED = 42}, Python 3.14.4, pandas 3.0.5, scikit-learn 1.9.0, scipy 1.17.1).
+
+\vspace{6pt}
+\hrule
+\vspace{4pt}
+\renewcommand{\contentsname}{Mục lục}
+{\small\tableofcontents}
+\vspace{6pt}
+\hrule
+\vspace{6pt}
+
+% =====================================================================
+\section{Hiểu dữ liệu và phân tích khám phá (EDA)}
+
+\subsection{Tổng quan 7 bảng dữ liệu và kiểm tra trùng \texttt{SYNTH\_ID}}
+
+\begin{table}[H]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.6pt}
+\caption{Tổng quan 7 bảng dữ liệu đầu vào.}
+\begin{tabularx}{\textwidth}{@{} L{4.15cm} r r r L{2.10cm} r r Y @{}}
+\toprule
+\textbf{Tệp} & \textbf{Dòng} & \textbf{Cột} & \textbf{ID} & \textbf{Cột đích} & \textbf{Ô thiếu} & \textbf{Tỷ lệ} & \textbf{Vai trò chính} \\
+\midrule
+\texttt{01\_mri\_summary\_dx.csv} & 2.175 & 19 & 2.175 & \texttt{DX}, \texttt{DX\_AD\_CN} & 969 & 2,34\% & Bảng bắt buộc dự đoán 3 lớp \texttt{DX} \\
+\texttt{02\_mri\_summary\_mmse.csv} & 2.175 & 18 & 2.175 & \texttt{MMSE} & 0 & 0,00\% & Bài toán hồi quy mở rộng (\texttt{MMSE}) \\
+\texttt{03\_cortical\_thickness\_reduced.csv} & 2.175 & 37 & 2.175 & \texttt{DX}, \texttt{DX\_AD\_CN}, \texttt{MMSE} & 969 & 1,20\% & Độ dày vỏ não rút gọn (30 vùng) \\
+\texttt{03b\_cortical\_thickness\_full.csv} & 2.175 & 254 & 2.175 & \texttt{DX}, \texttt{DX\_AD\_CN}, \texttt{MMSE} & 969 & 0,18\% & Độ dày vỏ não mở rộng (200 vùng + tổng hợp) \\
+\texttt{04\_multimodal\_complete.csv} & 2.175 & 32 & 2.175 & \texttt{DX}, \texttt{DX\_AD\_CN}, \texttt{MMSE} & 969 & 1,39\% & Bản đa phương thức đầy đủ (đối chứng cho 05) \\
+\texttt{05\_multimodal\_missing.csv} & 2.175 & 32 & 2.175 & \texttt{DX}, \texttt{DX\_AD\_CN}, \texttt{MMSE} & 2.575 & 3,70\% & Bản đa phương thức có thiếu CSF/PET \\
+\texttt{06\_external\_hospital.csv} & 2.175 & 32 & 2.175 & \texttt{DX}, \texttt{DX\_AD\_CN}, \texttt{MMSE} & 3.535 & 5,08\% & Bệnh viện ngoài (khảo sát \emph{domain shift}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Mức độ trùng \texttt{SYNTH\_ID} và tác động tới ghép/chia dữ liệu:}
+\begin{itemize}
+    \item Các tệp \texttt{01} đến \texttt{05} (gồm \texttt{01}, \texttt{02}, \texttt{03}, \texttt{03b}, \texttt{04}, \texttt{05}) có \textbf{tập \texttt{SYNTH\_ID} trùng khớp 100\%} (2.175 / 2.175 ID). Điều này cho phép ghép bảng (\emph{merge}) 1-1 theo \texttt{SYNTH\_ID} để kết hợp nhiều phương thức, nhưng đồng thời \textbf{bắt buộc phải chia train/validation/test nhất quán theo \texttt{SYNTH\_ID}} nếu mở rộng sang nhiều tệp để tránh rò rỉ dữ liệu (\emph{data leakage}).
+    \item \texttt{06\_external\_hospital.csv} có \textbf{0 \texttt{SYNTH\_ID} trùng} với nhóm \texttt{01--05}, phù hợp làm tập kiểm tra ngoại viện độc lập.
+\end{itemize}
+
+\subsection{Từ điển dữ liệu (tóm tắt theo nhóm cột)}
+
+\begin{table}[H]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\caption{Từ điển dữ liệu tóm tắt theo nhóm cột.}
+\begin{tabularx}{\textwidth}{@{} L{2.45cm} L{3.3cm} L{3.6cm} L{2.15cm} Y @{}}
+\toprule
+\textbf{Nhóm cột} & \textbf{Cột đại diện} & \textbf{Ý nghĩa giả định \& Vai trò} & \textbf{Đơn vị tham chiếu} & \textbf{Kiểm chứng \& Độ chắc chắn} \\
+\midrule
+\textbf{Định danh / Cohort} & \texttt{SYNTH\_ID}, \texttt{SYNTH\_COHORT} & Mã đối tượng duy nhất \& tên đoàn hệ (\texttt{ADNI\_based\_synthetic}). Loại khỏi đầu vào mô hình. & Không đơn vị & \texttt{nunique() = 2.175} trên cả 7 bảng. \textbf{Chắc chắn}. \\
+\addlinespace[2pt]
+\textbf{Nhân khẩu học \& Di truyền} & \texttt{AGE}, \texttt{PTGENDER}, \texttt{PTEDUCAT}, \texttt{APOE4} & Tuổi, giới tính (Female/Male), năm học vấn, số alen $\text{APOE }\varepsilon4$ (0/1/2). & Năm / số alen & Đối chiếu ADNIMERGE (\texttt{docs/petersen2010.pdf}). \textbf{Chắc chắn}. \\
+\addlinespace[2pt]
+\textbf{MRI tổng hợp (FreeSurfer)} & \texttt{Ventricles}, \texttt{Hippocampus}, \texttt{WholeBrain}, \texttt{Entorhinal}, \texttt{Fusiform}, \texttt{MidTemp}, \texttt{ICV} & Thể tích các vùng não liên quan thoái hóa thần kinh và thể tích nội sọ (ICV). & $\text{mm}^3$ (suy luận theo ADNIMERGE) & Kiểm tra xu hướng teo não theo \texttt{DX}. \emph{Chưa chắc chắn 100\% đơn vị gốc do CSV không kèm metadata.} \\
+\addlinespace[2pt]
+\textbf{Tỉ lệ MRI / ICV} & \texttt{Hippocampus\_ICV\_ratio}, \texttt{Ventricles\_ICV\_ratio}, \dots & Thể tích chuẩn hóa theo ICV để giảm nhiễu kích thước đầu. & Không thứ nguyên & Code: $\text{Volume}/\text{ICV}$ khớp \texttt{*\_ICV\_ratio} (sai lệch $\le 5{,}35\times 10^{-8}$). \textbf{Chắc chắn}. \\
+\addlinespace[2pt]
+\textbf{Độ dày vỏ não (Schaefer 2018)} & \texttt{LH\_Limbic\_OFC\_1}, \texttt{RH\_Cont\_PFCl\_1}, \texttt{LH\_Default\_pCunPCC\_1}, \texttt{*\_mean}, \texttt{Global\_cortical\_mean}, \texttt{Default\_asymmetry} & Độ dày vỏ não theo \textbf{200 vùng (100 LH\_, 100 RH\_), 7 mạng lưới Yeo} (Vis, SomMot, DorsAttn, SalVentAttn, Limbic, Cont, Default). & mm (\texttt{Global\_mean} $\approx$ 2,07--2,44) & Đối chiếu \texttt{docs/bhx179.pdf}. \texttt{03b} có đúng 200 vùng; \texttt{Default\_asymmetry = (LH-RH)/((LH+RH)/2)} (lệch $\le 4{,}22\times 10^{-8}$). \\
+\addlinespace[2pt]
+\textbf{Sinh học đa phương thức} & \texttt{ABETA}, \texttt{TAU}, \texttt{PTAU}, \texttt{AMYLOID\_PET}, \texttt{FDG} & Chỉ dấu dịch não tủy (CSF) và chụp PET (chỉ có ở \texttt{04}, \texttt{05}, \texttt{06}). & CSF: pg/mL; PET: SUVR & Khớp thang Elecsys CSF \& PET SUVR trong ADNI. \emph{Giả định cùng đơn vị ADNI.} \\
+\addlinespace[2pt]
+\textbf{Biến đích (Targets)} & \texttt{DX}, \texttt{DX\_AD\_CN}, \texttt{MMSE} & \texttt{DX} (CN/MCI/AD), \texttt{DX\_AD\_CN} (AD/CN), \texttt{MMSE} (điểm nhận thức). & \texttt{MMSE}: 0--30 & Kiểm tra bảng chéo \texttt{DX} vs \texttt{DX\_AD\_CN} và miền \texttt{MMSE} (14,66--30,00). \textbf{Chắc chắn}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Phân tích sâu bảng \texttt{01\_mri\_summary\_dx.csv} (trên tập phát triển \texttt{dev\_01})}
+
+Để tránh rò rỉ dữ liệu khi dùng nhãn \texttt{DX} khảo sát đặc trưng, bảng \texttt{01} (2.175 mẫu) được chia phân tầng theo \texttt{DX} (\texttt{SEED = 42}) thành \textbf{tập phát triển \texttt{dev\_01} (80\% = 1.740 mẫu)} và \textbf{tập kiểm tra nội bộ \texttt{test\_01} (20\% = 435 mẫu)}:
+\begin{itemize}
+    \item Phân bố \texttt{dev\_01}: \texttt{CN} = 686 (39,43\%), \texttt{MCI} = 775 (44,54\%), \texttt{AD} = 279 (16,03\%).
+    \item Phân bố \texttt{test\_01}: \texttt{CN} = 172, \texttt{MCI} = 194, \texttt{AD} = 69 (0 ID trùng giữa dev và test).
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.99\linewidth]{results/part1_eda_charts/01_eda_dev01_story.png}
+\caption{EDA trên \texttt{dev\_01} ($n = 1.740$): mất cân bằng lớp \texttt{DX}, chồng lấn vùng \texttt{MCI} trên \texttt{Hippocampus/ICV} và đa cộng tuyến giữa thể tích gốc với \texttt{*\_ICV\_ratio}.}
+\end{figure}
+
+\clearpage
+\textbf{3 phát hiện chính trên tập phát triển \texttt{dev\_01}:}
+\begin{enumerate}
+    \item \textbf{Mất cân bằng lớp \texttt{DX}:} \texttt{AD} chỉ chiếm 16,03\% ($n=279$), kém xa \texttt{MCI} (44,54\%) và \texttt{CN} (39,43\%).\\
+    \textbf{Quyết định:} chia \texttt{stratify=DX}, đánh giá bằng Macro-F1 / BCA / Recall từng lớp và cân nhắc \texttt{class\_weight="balanced"}.
+    \item \textbf{Teo não đơn điệu nhưng \texttt{MCI} chồng lấn mạnh:} \texttt{Hippocampus}/\texttt{Entorhinal} giảm và \texttt{Ventricles} tăng dần từ CN $\rightarrow$ MCI $\rightarrow$ AD, nhưng \texttt{std} nội bộ lớn hơn khoảng cách trung bình giữa các lớp ($\Delta\text{mean}/\text{std} \approx 0{,}63$); thang đo chênh tới $10^9$ lần.\\
+    \textbf{Quyết định:} giữ bộ 3 biến teo não cốt lõi, chuẩn hóa \texttt{StandardScaler}, kiểm chứng giả thuyết chồng lấn \texttt{MCI} ở Mục~3.4.
+    \item \textbf{Đa cộng tuyến gốc vs \texttt{*\_ICV\_ratio} \& nhiễu cỡ hộp sọ:} Tương quan rất cao ($r = 0{,}84\text{--}0{,}98$) và ICV Nam (1,546M) $>$ Nữ (1,513M).\\
+    \textbf{Quyết định:} ưu tiên dùng \texttt{*\_ICV\_ratio} trong mô hình tuyến tính, tránh đưa đồng thời cả 2 nhóm biến.
+\end{enumerate}
+
+% =====================================================================
+\section{Đánh giá dữ liệu thiếu và nhiễu}
+
+\subsection{Đối chiếu \texttt{04\_multimodal\_complete.csv} và \texttt{05\_multimodal\_missing.csv}}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\linewidth]{results/part2_missing_charts/01_missingness_05_vs_06.png}
+\caption{Tỷ lệ thiếu 5 biến CSF/PET trên bảng \texttt{05} vs bảng \texttt{06} và theo từng nhóm \texttt{DX} trên \texttt{dev\_05}.}
+\end{figure}
+
+\begin{itemize}
+    \item \textbf{Tỷ lệ thiếu tăng mạnh từ nội bộ sang ngoại viện:} Ở \texttt{05}, chỉ 5 biến CSF/PET bị thiếu (13,75\%--15,68\%, 1.174/2.175 = 53,98\% mẫu thiếu $\ge 1$ biến; nhân khẩu học \& MRI đủ 100\%). Sang \texttt{06}, tỷ lệ này vọt lên 22,90\%--24,60\% (74,39\% mẫu thiếu $\ge 1$ biến).
+    \item \textbf{Giải thích \texttt{DX\_AD\_CN} trống:} Toàn bộ 969 ô thiếu ở \texttt{DX\_AD\_CN} ánh xạ \textbf{1-1 với \texttt{DX == MCI}} (nhãn nhị phân chỉ gán cho AD và CN).
+    \item \textbf{Giả thuyết \& giới hạn:} Thiếu gần với ngẫu nhiên độc lập theo từng xét nghiệm đắt/xâm lấn; nhóm AD thiếu nhỉnh hơn nhẹ ở \texttt{PTAU} (19,35\%) và \texttt{FDG} (17,56\%), cần kiểm định thêm nếu giả định MAR.
+\end{itemize}
+
+\subsection{Kiểm tra nhiễu và tính nhất quán}
+\begin{enumerate}
+    \item \textbf{Dòng/ID trùng lặp:} 0 dòng trùng và 0 \texttt{SYNTH\_ID} trùng trên cả 7 bảng.
+    \item \textbf{Nhất quán giữa cột gốc và cột dẫn xuất (\texttt{Volume / ICV} vs \texttt{*\_ICV\_ratio}):} Sai lệch tuyệt đối tối đa trên bảng \texttt{01} chỉ là $5{,}35\times 10^{-8}$ (0 dòng lệch $> 10^{-6}$).
+    \item \textbf{Miền giá trị \& ngoại lệ ($1{,}5\times\text{IQR}$):} \texttt{AGE} (61,26--84,00), \texttt{PTEDUCAT} (11--19), \texttt{MMSE} (14,66--30,00, 0 giá trị ngoài $[0,30]$), 0 thể tích $\le 0$. Tỷ lệ điểm ngoại lệ $1{,}5\times\text{IQR}$ ở các biến MRI dao động 0,92\%--1,70\% (phân bố tự nhiên, giữ nguyên).
+\end{enumerate}
+
+\subsection{Chiến lược xử lý dữ liệu thiếu cho \texttt{05}}
+\begin{itemize}
+    \item \textbf{Lựa chọn đề xuất:} Với mô hình tuyến tính/khoảng cách, dùng \texttt{SimpleImputer(strategy="median", add\_indicator=True)} (học median trên train, áp dụng lên val/test/dữ liệu mới); hoặc dùng mô hình cây xử lý \texttt{NaN} tự nhiên (\texttt{HistGradientBoostingClassifier}, \texttt{CatBoost}).
+    \item \textbf{Rủi ro:} Điền median làm giảm phương sai của biến CSF/PET và có thể làm mờ ranh giới nếu tỷ lệ thiếu thay đổi mạnh ở dữ liệu mới (như ở \texttt{06\_external\_hospital.csv}, tỷ lệ thiếu CSF/PET tăng lên 22,90\%--24,60\%).
+\end{itemize}
+
+% =====================================================================
+\section{Dự đoán nhãn \texttt{DX} và đánh giá}
+
+\subsection{Thiết lập bài toán}
+\begin{itemize}
+    \item Dùng \texttt{01\_mri\_summary\_dx.csv} dự đoán 3 lớp \texttt{CN}, \texttt{MCI}, \texttt{AD}. Loại \texttt{SYNTH\_ID}, \texttt{DX\_AD\_CN} (và không dùng \texttt{MMSE}).
+    \item Nhóm đặc trưng sử dụng: \textbf{9 đặc trưng} (\texttt{AGE}, \texttt{PTGENDER}, \texttt{PTEDUCAT} + 6 \texttt{*\_ICV\_ratio}).
+\end{itemize}
+
+\subsection{Chia dữ liệu}
+Chia phân tầng theo \texttt{DX} giữ nguyên \texttt{SYNTH\_ID} (\texttt{SEED = 42}):
+
+\begin{table}[H]
+\centering
+\small
+\caption{Phân chia dữ liệu \texttt{dev\_01} và \texttt{test\_01} trên bảng \texttt{01}.}
+\begin{tabular}{@{} l c c c c @{}}
+\toprule
+\textbf{Tập dữ liệu} & \textbf{Tổng số mẫu} & \textbf{CN} & \textbf{MCI} & \textbf{AD} \\
+\midrule
+\texttt{dev\_01} (5-fold Stratified CV) & 1.740 & 686 & 775 & 279 \\
+\texttt{test\_01} (Kiểm tra độc lập) & 435 & 172 & 194 & 69 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Chỉ số đánh giá, 6 họ mô hình \& Bảng so sánh kết quả trên Bảng 1}
+
+\textbf{Bộ 3 chỉ số đánh giá thống nhất (theo chuẩn TADPOLE Challenge, \texttt{docs/2002.03419v2.pdf}):}
+Do lớp \texttt{AD} chỉ chiếm 16,03\%, Accuracy dễ bị đánh lừa bởi lớp đa số (\texttt{MCI}, \texttt{CN}). Toàn bộ các bảng~3.3, 4.1, 4.3 và 4.4 dùng thống nhất \textbf{3 chỉ số} (kèm \textbf{CV / OOF Macro-F1} ở 3.3 và 4.4 để chứng minh chọn mô hình không rò rỉ dữ liệu):
+\begin{itemize}
+    \item \textbf{Macro-F1 (chủ đạo):} Trung bình không trọng số của F1 trên 3 lớp \texttt{CN}, \texttt{MCI}, \texttt{AD} --- cân bằng Precision và Recall, phạt nặng mô hình bỏ sót lớp hiếm \texttt{AD}.
+    \item \textbf{MAUC (Macro One-vs-Rest ROC-AUC):} Đo chất lượng \textbf{xếp hạng xác suất trước khi cắt ngưỡng} (độc lập với \texttt{OOF-Tuned}), phản ánh nội lực tách lớp của bản thân mô hình.
+    \item \textbf{BCA (Balanced Accuracy):} Trung bình Recall của 3 lớp \textbf{sau khi cắt ngưỡng} --- dễ diễn giải lâm sàng (\emph{``trung bình mỗi nhóm bệnh bắt đúng bao nhiêu \%''}).
+\end{itemize}
+
+\textbf{Giới thiệu 6 họ mô hình được đối chứng:}
+\begin{enumerate}
+    \item \textbf{Tuyến tính (\texttt{Baseline LR}, \texttt{LR Tuned}):} Logistic Regression trên dữ liệu chuẩn hóa \texttt{StandardScaler} với \texttt{class\_weight="balanced"} --- làm mốc chuẩn (\emph{baseline}) dễ diễn giải.
+    \item \textbf{Cây \& GBDT (\texttt{RF}, \texttt{ET}, \texttt{HGB}, \texttt{LightGBM}, \texttt{CatBoost}):} Nhóm mô hình cây/boosting mạnh trên dữ liệu bảng; riêng \texttt{CatBoost} và \texttt{HGB} xử lý \texttt{NaN} tự nhiên khi sang bảng \texttt{05}/\texttt{06}.
+    \item \textbf{Xác suất cổ điển phi tuyến (\texttt{Spline\_LogReg}, \texttt{Poly2\_LogReg}, \texttt{QDA\_Reg03}):} Mở rộng mô hình xác suất bằng spline mượt, tương tác bậc 2 và biên quyết định bậc 2 mà không cần cây hay GPU.
+    \item \textbf{\texttt{GLM + Residual Boosting} (\texttt{GLM+XGB/CB/LGB}):} Ghép cây phần dư nông lên nền xác suất Logistic Regression --- kết hợp độ ổn định hiệu chuẩn tuyến tính với phi tuyến cục bộ của GBDT.
+    \item \textbf{Tabular Neural Networks (\texttt{RealMLP\_TD}, \texttt{ModernNCA\_Ens}):} Mạng nơ-ron chuyên biệt cho dữ liệu bảng (nhúng số học PLR và neighborhood metric learning) để đối chứng với cây và mô hình nền tảng.
+    \item \textbf{Tabular Foundation Models (\texttt{TabPFN v3.5}, \texttt{TabICL v2}, \texttt{Causilo 1.5}):} Transformer \textbf{học theo ngữ cảnh (\emph{in-context learning})} được huấn luyện trước trên hàng triệu bảng tổng hợp. Riêng \textbf{\texttt{TabPFN v3.5}} rất phù hợp với dữ liệu y sinh cỡ nhỏ ($n \approx 2.000$, 9--27 biến, nhiễu/chồng lấn) nhờ xác suất tốt, ít cần tinh chỉnh và xử lý \texttt{NaN} tự nhiên.
+\end{enumerate}
+
+Tất cả mô hình sử dụng \textbf{9 đặc trưng}, đánh giá bằng 5-fold Stratified CV trên \texttt{dev\_01} ($n = 1{,}740$) và kiểm tra độc lập trên \texttt{test\_01} ($n = 435$), sắp xếp giảm dần theo \textbf{Test Macro-F1}:
+
+\begingroup
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\begin{longtable}{@{} C{0.52cm} L{3.65cm} L{5.05cm} C{2.05cm} C{1.15cm} C{1.10cm} C{1.10cm} @{}}
+\caption{Kết quả đối chứng 37 mô hình trên \texttt{01\_mri\_summary\_dx.csv}.}\\
+\toprule
+\textbf{\#} & \textbf{Mô hình} & \textbf{Cấu hình chính} & \textbf{5-fold CV F1} & \textbf{Test F1} & \textbf{MAUC} & \textbf{BCA} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{\#} & \textbf{Mô hình} & \textbf{Cấu hình chính} & \textbf{5-fold CV F1} & \textbf{Test F1} & \textbf{MAUC} & \textbf{BCA} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\textbf{1} & \textbf{TabPFN v3.5 (OOF-Tuned)} & tabpfn 10.3.0, GPU T4, OOF (1.380/0.827/0.793) & 0.4995 & \textbf{0.5743} & 0.7350 & \textbf{0.5689} \\
+\textbf{2} & \textbf{TabPFN v3.5\_32est (OOF)} & n\_estimators=32, OOF (1.417/0.807/0.777) & 0.4999 & 0.5545 & 0.7344 & 0.5569 \\
+\textbf{3} & \textbf{GLM+XGB (OOF-Tuned)} & LogReg(C=1.0) + XGB res. (d=3, eta=0.02, $\lambda$=15) & 0.4873 & 0.5544 & 0.7231 & 0.5581 \\
+\textbf{4} & \textbf{TFM\_Blend (OOF-Tuned)} & Soft-vote (TabPFN\_32est+TabICL\_v2+Causilo) & 0.5004 & 0.5540 & 0.7358 & 0.5482 \\
+\textbf{5} & \textbf{Causilo 1.5 (OOF-Tuned)} & causilo 1.5.1, GPU T4, OOF (1.328/0.876/0.796) & 0.4985 & 0.5536 & 0.7352 & 0.5469 \\
+\textbf{6} & \textbf{Spline\_LogReg (OOF)} & Spline(knots=3, deg=3) + LogReg(C=0.5) & 0.4958 & 0.5518 & 0.7275 & 0.5518 \\
+\textbf{7} & \textbf{ModernNCA\_Ens (OOF)} & 5-seed PLR+ResMLP+SNS (sr=0.5, do=0.15, dh=128) & \textbf{0.5023} & 0.5513 & 0.7138 & 0.5426 \\
+\textbf{8} & \textbf{NN\_Blend (OOF-Tuned)} & Soft-voting (RealMLP\_TD + ModernNCA\_Ens) & 0.4883 & 0.5513 & 0.7263 & 0.5491 \\
+\textbf{9} & \textbf{Causilo 1.5 Light (OOF)} & mode="light", OOF (1.341/0.868/0.792) & 0.4999 & 0.5509 & 0.7348 & 0.5452 \\
+\textbf{10} & \textbf{GLM+CB (OOF-Tuned)} & LogReg(C=1.0) + CB res. (d=3, lr=0.02, l2=15) & 0.4911 & 0.5505 & 0.7221 & 0.5416 \\
+\textbf{11} & \textbf{GLM+LGB (OOF-Tuned)} & LogReg(C=1.0) + LGB res. (d=3, lr=0.02, $\lambda$=15) & 0.4914 & 0.5501 & 0.7236 & 0.5508 \\
+\textbf{12} & \textbf{TabICL v2 (OOF-Tuned)} & tabicl 2.2.1, n\_est=8, OOF (1.407/0.832/0.761) & 0.5005 & 0.5494 & \textbf{0.7363} & 0.5447 \\
+\textbf{13} & \textbf{Poly2\_LogReg (OOF)} & Poly(deg=2) + LogReg(C=0.01) & 0.4935 & 0.5451 & 0.7283 & 0.5450 \\
+\textbf{14} & \textbf{Causilo 1.5} & causilo 1.5.1, GPU T4, default argmax & 0.4557$\pm$0.0360 & 0.5370 & 0.7352 & 0.5191 \\
+\textbf{15} & \textbf{QDA\_Reg03 (OOF-Tuned)} & QDA(reg\_param=0.3), OOF-Tuned & 0.4979 & 0.5366 & 0.7245 & 0.5413 \\
+\textbf{16} & \textbf{Causilo 1.5 Light} & mode="light", default argmax & 0.4559$\pm$0.0345 & 0.5355 & 0.7348 & 0.5176 \\
+\textbf{17} & \textbf{TFM\_Blend} & Soft-vote (TabPFN\_32est+TabICL\_v2+Causilo) & 0.4528 & 0.5306 & 0.7358 & 0.5142 \\
+\textbf{18} & \textbf{RealMLP\_TD (OOF-Tuned)} & pytabkit RealMLP\_TD, OOF (1.254/0.931/0.814) & 0.4781 & 0.5259 & 0.7242 & 0.5256 \\
+\textbf{19} & \textbf{TabPFN v3.5} & tabpfn 10.3.0, GPU T4, default argmax & 0.4559$\pm$0.0370 & 0.5229 & 0.7350 & 0.5077 \\
+\textbf{20} & \textbf{TabICL v2} & tabicl 2.2.1, n\_est=8, default argmax & 0.4549$\pm$0.0371 & 0.5193 & \textbf{0.7363} & 0.5040 \\
+\textbf{21} & \textbf{ET\_tuned} & balanced, max\_depth=12, min\_leaf=1 & 0.4789$\pm$0.0220 & 0.5169 & 0.7137 & 0.5272 \\
+\textbf{22} & \textbf{TabPFN v3.5\_32est} & tabpfn 10.3.0, n\_est=32, default argmax & 0.4553$\pm$0.0372 & 0.5125 & 0.7344 & 0.4992 \\
+\textbf{23} & \textbf{CatBoost\_tuned (OOF)} & d=4, l2=7, Balanced, OOF (0.662/1.084/1.254) & 0.4792 & 0.5106 & 0.7163 & 0.4978 \\
+\textbf{24} & \textbf{LGBM\_tuned (OOF-Tuned)} & d=3, leaves=15, $\lambda$=1.0, OOF (0.860/1.078/1.062) & 0.4730 & 0.5098 & 0.7104 & 0.5294 \\
+\textbf{25} & \textbf{CatBoost\_tuned} & d=4, l2=7, auto\_class\_weights="Balanced" & 0.4511$\pm$0.0272 & 0.5044 & 0.7163 & 0.5534 \\
+\textbf{26} & \textbf{RF\_default\_balanced} & n\_estimators=300, class\_weight="balanced" & 0.4561$\pm$0.0370 & 0.5037 & 0.6943 & 0.5018 \\
+\textbf{27} & \textbf{LGBM\_tuned} & d=3, leaves=15, min\_child=20, balanced & 0.4600$\pm$0.0176 & 0.5000 & 0.7104 & 0.5407 \\
+\textbf{28} & \textbf{HGB (Tuned)} & lr=0.05, d=3, iter=200, min\_leaf=20, bal. & 0.4662$\pm$0.0209 & 0.4990 & 0.7017 & 0.5388 \\
+\textbf{29} & \textbf{RF\_tuned} & balanced\_subsample, d=12, min\_leaf=5 & 0.4695$\pm$0.0333 & 0.4976 & 0.7077 & 0.5006 \\
+\textbf{30} & \textbf{RealMLP\_TD} & pytabkit RealMLP\_TD, default argmax & 0.4466$\pm$0.0393 & 0.4966 & 0.7242 & 0.4827 \\
+\textbf{31} & \textbf{ET\_default\_none} & n\_estimators=300, class\_weight=None & 0.4536$\pm$0.0321 & 0.4938 & 0.7071 & 0.4785 \\
+\textbf{32} & \textbf{NN\_Blend} & Soft-voting (RealMLP\_TD + ModernNCA\_Ens) & 0.4293 & 0.4924 & 0.7263 & 0.4808 \\
+\textbf{33} & \textbf{LR (Tuned)} & C=1.0, penalty="l1", class\_weight="balanced" & 0.4636 & 0.4892 & 0.7231 & 0.5443 \\
+\textbf{34} & \textbf{Baseline LR} & StandardScaler, balanced, max\_iter=1000 & 0.4620$\pm$0.0231 & 0.4875 & 0.7225 & 0.5424 \\
+\textbf{35} & \textbf{RF\_default\_none} & n\_estimators=300, class\_weight=None & 0.4434$\pm$0.0456 & 0.4729 & 0.6971 & 0.4657 \\
+\textbf{36} & \textbf{ModernNCA\_Ens} & 5-seed PLR+ResMLP+SNS, default argmax & 0.4082$\pm$0.0361 & 0.4037 & 0.7138 & 0.4315 \\
+\textbf{37} & \textbf{DummyClassifier} & strategy="most\_frequent" (lớp MCI) & 0.2054 & 0.2056 & 0.5000 & 0.3333 \\
+\end{longtable}
+\endgroup
+
+\subsection{Phân tích kết quả và phân tích lỗi}
+
+\begin{itemize}
+    \item \textbf{Cây cổ điển (\texttt{RF\_tuned} \& \texttt{ET\_tuned}) vs \texttt{Baseline LR}:}
+    \begin{itemize}
+        \item \texttt{RF\_default\_none} đạt Accuracy cao (0,5425) nhưng bỏ sót nặng AD (Recall 0,1739, BCA = 0,4657) và overfit mạnh (Train = 1,0000). Bật \texttt{class\_weight} và tinh chỉnh (\texttt{RF\_tuned}, 210/435 lỗi) giảm overfit nhưng MAUC (0,7077) và BCA (0,5006) vẫn kém \texttt{Baseline LR} (0,7225; 0,5424).
+        \item Ở \texttt{ET\_tuned} (201/435 lỗi), lớp \texttt{MCI} ($n=194$) sai cao nhất (108/194 = 55,7\%: 74 MCI$\rightarrow$CN, 34 MCI$\rightarrow$AD). Kiểm định Mann-Whitney U so với MCI$\rightarrow$MCI ($n=86$) xác nhận 2 nhóm lỗi bị kéo về 2 phía đối lập trên đúng các biến teo não (\texttt{Hippocampus}: 0,0047 vs 0,0043, $p = 1{,}21\times 10^{-15}$ cho MCI$\rightarrow$CN; 0,0041 vs 0,0043, $p = 3{,}24\times 10^{-10}$ cho MCI$\rightarrow$AD), còn \texttt{AGE} không khác biệt ($p > 0{,}12$).
+    \end{itemize}
+    \item \textbf{Phân tích Feature Importance \& 181 ca sai của \texttt{TabPFN v3.5 (OOF-Tuned)}:}
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.97\linewidth]{results/part3_charts/03_tabpfn_feature_importance_and_errors.png}
+\caption{Permutation Feature Importance (Top 3 chiếm 71,4\%) và phân bố 181 ca sai của \texttt{TabPFN v3.5 (OOF-Tuned)} trên \texttt{test\_01}.}
+\end{figure}
+
+\begin{itemize}
+    \item \textbf{Quan sát chính:} Top 3 biến teo não chiếm \textbf{71,4\%} tầm quan trọng; \textbf{93,4\% (169/181)} ca sai là nhầm giữa 2 giai đoạn liền kề, chỉ \textbf{12 ca} nhảy cóc AD$\leftrightarrow$CN. Cả 5 nhóm lỗi đều khác biệt rất có ý nghĩa trên bộ 3 biến đầu bảng ($p < 3\times 10^{-4}$ đến $6{,}5\times 10^{-18}$, Mann-Whitney U so với nhóm đoán đúng cùng lớp).
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\caption{Đối chiếu cặp bệnh nhân Sai vs. Đúng gần giống nhất (Z-Euclidean trên 9 biến MRI, ghép \texttt{MMSE} từ bảng \texttt{02} và CSF/PET từ bảng \texttt{04}).}
+\begin{tabularx}{\textwidth}{@{} L{2.45cm} L{2.75cm} L{2.65cm} Y @{}}
+\toprule
+\textbf{Cặp (Z-dist)} & \textbf{Ca SAI (ID, thật$\rightarrow$đoán)} & \textbf{Ca ĐÚNG gần nhất} & \textbf{Bằng chứng MRI vs. Biến ẩn ngoài Bảng 1} \\
+\midrule
+AD$\rightarrow$MCI vs MCI$\rightarrow$MCI (0.494) & \texttt{SYN\_INT\_001663} (AD$\rightarrow$MCI) & \texttt{SYN\_INT\_001710} (MCI$\rightarrow$MCI) & Hippocampus gần trùng khớp (0.004331 vs 0.004330), xác suất đoán gần hệt (0.527 vs 0.528); chỉ khác ở biến ẩn MMSE (18.83 vs 25.03) và TAU (334.2 vs 223.8). \\
+\addlinespace[2pt]
+MCI$\rightarrow$CN vs CN$\rightarrow$CN (0.670) & \texttt{SYN\_INT\_001572} (MCI$\rightarrow$CN) & \texttt{SYN\_INT\_000289} (CN$\rightarrow$CN) & MRI rất gần (\texttt{prob\_CN} 0.633 vs 0.637); ca sai có TAU (276.9 vs 199.5) và PTAU (25.3 vs 20.9) cao hơn, ABETA thấp hơn (749.9 vs 809.6). \\
+\addlinespace[2pt]
+AD$\rightarrow$CN vs CN$\rightarrow$CN (1.219) & \texttt{SYN\_INT\_000214} (AD$\rightarrow$CN) & \texttt{SYN\_INT\_001888} (CN$\rightarrow$CN) & Ca AD thậm chí có Hippocampus lớn hơn (0.00467 vs 0.00436); chỉ phân biệt được nhờ MMSE (19.39 vs 29.32), ABETA (659.4 vs 779.7) và PTAU (29.95 vs 20.83). \\
+\addlinespace[2pt]
+MCI$\rightarrow$CN vs MCI$\rightarrow$MCI (1.080) & \texttt{SYN\_INT\_001922} (MCI$\rightarrow$CN) & \texttt{SYN\_INT\_000784} (MCI$\rightarrow$MCI) & Giống nhau trên 8/9 biến (Hippocampus 0.004371 vs 0.004378), chỉ lệch ở biến số \#1 \texttt{Ventricles\_ICV\_ratio} (0.0198 vs 0.0253) làm nhãn lật sang CN. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{itemize}
+    \item \textbf{Giả thuyết giải thích:} Phần lỗi còn lại mang tính bất khả kháng (\emph{irreducible overlap}) trên MRI đơn thuần; muốn giải quyết cần bổ sung dấu ấn sinh học (\texttt{ABETA}, \texttt{TAU}, \texttt{PTAU}, \texttt{FDG}, \texttt{AMYLOID\_PET}) ở Phần~4.
+\end{itemize}
+
+\textbf{So sánh lỗi trên \texttt{test\_01} ($n = 435$) giữa \texttt{TabPFN v3.5}, \texttt{GLM+XGB} và \texttt{Spline\_LogReg} (\texttt{OOF-Tuned}):}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\linewidth]{results/part3_charts/02_part3_error_comparison_3models.png}
+\caption{So sánh phân bố lỗi trên \texttt{test\_01} giữa \texttt{TabPFN v3.5}, \texttt{GLM+XGB} và \texttt{Spline\_LogReg}.}
+\end{figure}
+
+\begin{itemize}
+    \item \textbf{Độ chồng lấn \& tính bổ trợ:} Cả 3 mô hình sai giống nhau trên \textbf{158 ca} (chủ yếu do chồng lấn khi chỉ dùng MRI cấu trúc). \texttt{GLM+XGB} khác biệt nhất với \texttt{TabPFN v3.5} (Cohen's $\kappa = 0{,}7955$, sửa được 21 ca sai của \texttt{TabPFN v3.5}, nổi bật ở CN$\rightarrow$MCI: 49 vs 58), còn \texttt{Spline\_LogReg} gần \texttt{TabPFN v3.5} hơn ($\kappa = 0{,}8455$, sửa 13 ca).
+\end{itemize}
+
+\textbf{Tổng kết Phần 3 (Đối chiếu 6 hệ mô hình với \texttt{Baseline LR} trên \texttt{01\_mri\_summary\_dx.csv}):}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.97\linewidth]{results/part3_charts/01_part3_family_vs_baseline_lr.png}
+\caption{Đối chiếu đại diện tốt nhất của 6 họ mô hình với \texttt{Baseline LR} trên \texttt{test\_01}.}
+\end{figure}
+
+\begin{itemize}
+    \item \textbf{Điểm nhấn chính:} Từ mốc \texttt{Baseline LR} (0,4875), tất cả họ mô hình mới đều cải thiện rõ trên Test Macro-F1 --- \textbf{Cây/GBDT} (\texttt{ET\_tuned}: 0,5169), \textbf{Neural Net} (\texttt{ModernNCA\_Ens}: 0,5513), \textbf{Xác suất cổ điển phi tuyến} (\texttt{Spline\_LogReg}: 0,5518), \textbf{GLM + Residual Boosting} (\texttt{GLM+XGB}: 0,5544), và dẫn đầu là \textbf{TFM} (\texttt{TabPFN v3.5}: 0,5743, $+0{,}0868$).
+    \item \textbf{Kết luận chuyển sang Phần 4:} Dù Test Macro-F1 tăng mạnh (một phần nhờ tối ưu ngưỡng \texttt{OOF-Tuned}), điểm \textbf{5-fold CV} của các mô hình mạnh nhất vẫn hội tụ quanh $\sim$0,49--0,50 trên 9 biến MRI đơn thuần --- khẳng định cần mở rộng sang dữ liệu đa phương thức (CSF/PET) ở Phần~4.
+\end{itemize}
+
+% =====================================================================
+\section{Thí nghiệm do bạn đề xuất và hướng nghiên cứu}
+
+\subsection{Ablation đa phương thức \& Đối chứng 3 họ mô hình}
+
+\begin{itemize}
+    \item \textbf{Câu hỏi \& Giả thuyết:} (1) Mở rộng từ MRI cấu trúc (\texttt{01}) sang độ dày vỏ não (\texttt{03}/\texttt{03b}), di truyền + mạng mặc định (\texttt{APOE4} + \texttt{Default}), và CSF/PET (\texttt{04}) có phá vỡ trần Macro-F1 $\sim$0,50--0,57 của Phần~3 không? (2) \textbf{So với mốc \texttt{Baseline LR} (\texttt{LR Tuned}), các mô hình tốt nhất của từng họ cải thiện được bao nhiêu} khi sang đa phương thức đầy đủ (\texttt{04}) và khi thiếu sinh học 13,75\%--15,68\% (\texttt{05})?
+    \item \textbf{Thiết kế kiểm soát:} Giữ cố định tập chia \texttt{SYNTH\_ID} (\texttt{SEED=42}, dev = 1.740, test = 435), 5-fold Stratified CV, bộ tối ưu ngưỡng \texttt{OOF-Tuned} và bộ 3 chỉ số (\textbf{Macro-F1}, \textbf{MAUC}, \textbf{BCA}). Chỉ thay đổi 6 cấu hình đặc trưng đầu vào và 3 họ mô hình (\texttt{TabPFN v3.5}, \texttt{CatBoost\_tuned}, \texttt{ET\_tuned}):
+    \begin{itemize}
+        \item \textbf{\texttt{C1\_MRI\_Baseline} (9 biến, bảng \texttt{01}):} Nhân khẩu học (\texttt{AGE}, \texttt{PTGENDER}, \texttt{PTEDUCAT}) + 6 tỉ lệ \texttt{*\_ICV\_ratio} --- mốc đối chứng từ Phần~3.
+        \item \textbf{\texttt{C2a\_Cortical\_30} (33 biến, bảng \texttt{03}):} Nhân khẩu học + 30 vùng vỏ não rút gọn (\texttt{Limbic}/\texttt{Cont}, \textbf{bị mất} 6 tỉ lệ \texttt{*\_ICV\_ratio}).
+        \item \textbf{\texttt{C2b\_Cortical\_Full} (243 biến, bảng \texttt{03b}):} Toàn bộ \texttt{C1} + 200 vùng vỏ não Schaefer + 34 đặc trưng tổng hợp/mạng lưới Yeo.
+        \item \textbf{\texttt{C3\_MRI\_APOE\_Default} (15 biến, bảng \texttt{04} rút gọn):} \texttt{C1} + gen \texttt{APOE4} + 5 đặc trưng mạng \texttt{Default} (chưa có CSF/PET).
+        \item \textbf{\texttt{C4\_Multimodal\_Complete} (20 biến, bảng \texttt{04}):} \texttt{C3} + 5 biomarker CSF/PET \textbf{đầy đủ 100\%} (\texttt{ABETA}, \texttt{TAU}, \texttt{PTAU}, \texttt{AMYLOID\_PET}, \texttt{FDG}).
+        \item \textbf{\texttt{C5\_Multimodal\_Missing} (20 biến, bảng \texttt{05}):} Đúng 20 biến như \texttt{C4} nhưng ở phiên bản \textbf{có dữ liệu thiếu tự nhiên} (13,75\%--15,68\% ở 5 biomarker).
+    \end{itemize}
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4.0pt}
+\caption{Kết quả đối chứng Phần 4 trên \texttt{test\_01} ($n = 435$, cấu hình \texttt{OOF-Tuned}).}
+\begin{tabularx}{\textwidth}{@{} Y L{3.65cm} c c c c @{}}
+\toprule
+\textbf{Cấu hình đặc trưng} & \textbf{Mô hình} & \textbf{Số biến} & \textbf{Test Macro-F1} & \textbf{Test MAUC} & \textbf{Test BCA} \\
+\midrule
+\textbf{C1\_MRI\_Baseline} (\texttt{01}) & \textbf{TabPFN v3.5} & 9 & \textbf{0.5743} & \textbf{0.7351} & \textbf{0.5689} \\
+ & CatBoost\_tuned & 9 & 0.5106 & 0.7163 & 0.4978 \\
+ & ET\_tuned \emph{(Def: 0.5169)} & 9 & 0.5136 & 0.7137 & 0.5192 \\
+\addlinespace[2pt]
+\textbf{C2a\_Cortical\_30} (\texttt{03}) & TabPFN v3.5 & 33 & 0.4545 & \textbf{0.6605} & 0.4508 \\
+ & \textbf{CatBoost\_tuned} & 33 & \textbf{0.4581} & 0.6426 & \textbf{0.4573} \\
+ & ET\_tuned \emph{(Def: 0.4437)} & 33 & 0.4248 & 0.6381 & 0.4241 \\
+\addlinespace[2pt]
+\textbf{C2b\_Cortical\_Full} (\texttt{03b}) & \textbf{CatBoost\_tuned} & 243 & \textbf{0.5539} & \textbf{0.7672} & 0.5637 \\
+ & ET\_tuned \emph{(Def: 0.5151)} & 243 & 0.5471 & 0.7521 & \textbf{0.5649} \\
+\addlinespace[2pt]
+\textbf{C3\_MRI\_APOE\_Default} & \textbf{TabPFN v3.5} & 15 & \textbf{0.5436} & \textbf{0.7625} & \textbf{0.5647} \\
+ & CatBoost\_tuned & 15 & 0.5303 & 0.7415 & 0.5354 \\
+ & ET\_tuned \emph{(Def: 0.5369)} & 15 & 0.5260 & 0.7429 & 0.5279 \\
+\addlinespace[2pt]
+\textbf{C4\_Multimodal\_Complete} (\texttt{04}) & \textbf{TabPFN v3.5} & 20 & \textbf{0.6187} & \textbf{0.8185} & \textbf{0.6208} \\
+ & ET\_tuned & 20 & 0.6030 & 0.7942 & 0.6047 \\
+ & CatBoost\_tuned & 20 & 0.5915 & 0.7956 & 0.5926 \\
+\addlinespace[2pt]
+\textbf{C5\_Multimodal\_Missing} (\texttt{05}) & TabPFN v3.5 & 20 & 0.6088 & \textbf{0.8110} & 0.6141 \\
+ & \textbf{CatBoost\_tuned} & 20 & \textbf{0.6159} & 0.7856 & \textbf{0.6263} \\
+ & ET\_tuned \emph{(Def: 0.6086)} & 20 & 0.6046 & 0.7860 & 0.6160 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\emph{\footnotesize (Ghi chú: \texttt{TabPFN v3.5} chưa chạy cấu hình \texttt{C2b} 243 cột trên Kaggle; số liệu \texttt{C1} lấy từ \texttt{results/tabpfn\_test\_preds.csv}.)}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\linewidth]{results/part4_charts/01_tabpfn_vs_catboost_ablation.png}
+\caption{Ablation đa phương thức \texttt{C1}$\rightarrow$\texttt{C5} giữa \texttt{TabPFN v3.5} và \texttt{CatBoost}.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\linewidth]{results/part4_charts/03_tabpfn_confusion_c1_c4_c5.png}
+\caption{Ma trận nhầm lẫn của \texttt{TabPFN v3.5} trên \texttt{C1}, \texttt{C4} và \texttt{C5}.}
+\end{figure}
+
+\textbf{4 phát hiện chính rút ra từ đối chứng Phần 4:}
+\begin{enumerate}
+    \item \texttt{C2a\_Cortical\_30} sụt giảm do thay mất 6 tỉ lệ \texttt{*\_ICV\_ratio} của \texttt{C1}; khi giữ lại cả \texttt{C1} + 200 vùng ở \texttt{C2b\_Cortical\_Full}, \texttt{CatBoost} (0,5539) và \texttt{ET\_tuned} (0,5471) bật tăng vượt \texttt{C1}.
+    \item \textbf{CSF/PET (\texttt{C4}) phá trần Phần 3:} \texttt{TabPFN v3.5} đạt đỉnh \textbf{0,6187} (MAUC = 0,8185, chỉ 1 ca AD$\leftrightarrow$CN), \texttt{ET\_tuned} đạt 0,6030, \texttt{CatBoost\_tuned} đạt 0,5915.
+    \item \textbf{Bền vững trước dữ liệu thiếu (\texttt{C4}$\rightarrow$\texttt{C5}):} Khi thiếu $\ge 2$ biomarker ($n=65$), \texttt{TabPFN} giảm $-0{,}1007$ (0,6993$\rightarrow$0,5986), trong khi \texttt{CatBoost} giữ vững 0,6456 và \texttt{ET\_tuned} giữ 0,6046 nhờ \texttt{missingindicator\_*}.
+    \item \textbf{Đánh đổi TFM vs cây:} \texttt{TabPFN v3.5} dẫn đầu MAUC/BCA ở \texttt{C4} và an toàn AD$\leftrightarrow$CN (1--2 ca); \texttt{CatBoost}/\texttt{ET} chạy nhanh CPU và cạnh tranh tốt về Macro-F1 ở \texttt{C5}.
+\end{enumerate}
+
+\subsection{Hướng nghiên cứu ưu tiên}
+
+\textbf{Kiểm chứng ngoại viện \& thích ứng miền trên \texttt{06\_external\_hospital.csv}:}
+\begin{itemize}
+    \item \textbf{Cơ sở:} \texttt{06} (2.175 mẫu, 0 ID trùng) có tuổi trung bình cao hơn rõ rệt (75,35 vs 73,46 ở \texttt{04}/\texttt{05}, KS = 0,2308, $p = 3{,}45\times 10^{-51}$) và tỷ lệ thiếu 5 biến CSF/PET tăng lên \textbf{22,90\%--24,60\%} (gấp $\sim$1,5 lần \texttt{05}, 192 ca thiếu $\ge 3$ biomarker).
+    \item \textbf{Giả thuyết:} Khi chuyển sang bệnh viện ngoài, mô hình cây (\texttt{CatBoost\_tuned}, \texttt{ET\_tuned}) sẽ ít sụt Macro-F1 ở phân nhóm thiếu nhiều biomarker hơn \texttt{TabPFN v3.5}, và một ensemble lai (\texttt{TabPFN + CatBoost}, Cohen's $\kappa = 0{,}76$ ở \texttt{C5}) sẽ tối ưu đồng thời Macro-F1, MAUC và an toàn AD$\leftrightarrow$CN.
+    \item \textbf{Thiết kế \& Tiêu chí:} Huấn luyện trên 100\% bảng \texttt{05} ($n = 2.175$), đánh giá khóa cứng trên \texttt{06} ($n = 2.175$), giải phẫu sai số theo nhóm tuổi và số biomarker thiếu. Nếu sụt mạnh ở nhóm tuổi cao/thiếu nặng thì ưu tiên tái hiệu chỉnh ngưỡng và trọng số blend; nếu ổn định thì chuyển sang đa nhiệm (\texttt{DX} + hồi quy \texttt{MMSE}).
+    \item \textbf{Giới hạn:} Dữ liệu mô phỏng dựa trên ADNI (\texttt{ADNI\_based\_synthetic}); cần hiệu chuẩn lại trên dữ liệu lâm sàng thực trước khi triển khai.
+\end{itemize}
+
+\subsection{Kết quả kiểm chứng ngoại viện (\texttt{06}) \& Giải phẫu sai số (E1--E5)}
+
+Toàn bộ 3 họ mô hình (\texttt{TabPFN v3.5}, \texttt{CatBoost\_tuned}, \texttt{ET\_tuned}) được huấn luyện trên 100\% tập nội bộ ($n = 2.175$) và đánh giá khóa cứng trên \texttt{06\_external\_hospital.csv} ($n = 2.175$, \texttt{OOF-Tuned}).
+
+\begin{table}[H]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4.0pt}
+\caption{Tổng hợp hiệu năng trên \texttt{06\_external\_hospital.csv} ($n = 2.175$, \texttt{OOF-Tuned}).}
+\begin{tabularx}{\textwidth}{@{} Y c c c c @{}}
+\toprule
+\textbf{Mô hình / Cấu hình} & \textbf{Train} & \textbf{Ext06 Macro-F1} & \textbf{Ext06 MAUC} & \textbf{Ext06 BCA} \\
+\midrule
+\textbf{Blend\_TabPFN\_C5} \emph{(Native + MedianInd)} & \texttt{05} & \textbf{0.5585} & 0.7498 & 0.5503 \\
+\textbf{TabPFN\_C4\_Native} & \texttt{04} (sạch) & 0.5555 & 0.7481 & \textbf{0.5506} \\
+\textbf{TabPFN\_C5\_Native} & \texttt{05} & 0.5555 & 0.7495 & 0.5476 \\
+\textbf{TabPFN\_C5\_IterImp} \emph{(IterativeImp + 5 Flags)} & \texttt{05} & 0.5516 & \textbf{0.7505} & 0.5429 \\
+\textbf{TabPFN\_C5\_MedianInd} & \texttt{05} & 0.5484 & 0.7493 & 0.5431 \\
+\textbf{CatBoost\_C5\_MedianInd} \emph{(\#1 họ cây)} & \texttt{05} & 0.5471 & 0.7378 & 0.5447 \\
+\textbf{Blend\_Best\_CB\_ET} \emph{(FE Pipeline)} & \texttt{05} & 0.5440 & 0.7412 & 0.5448 \\
+\textbf{ET\_C5\_MedianInd} & \texttt{05} & 0.5366 & 0.7343 & 0.5345 \\
+\textbf{CatBoost\_C5\_Native} & \texttt{05} & 0.5307 & 0.7364 & 0.5415 \\
+\textbf{TabPFN\_C3} \emph{(không biomarker)} & \texttt{04} & 0.5234 & 0.7293 & 0.5215 \\
+\textbf{CatBoost\_C3} \emph{(không biomarker)} & \texttt{04} & 0.5184 & 0.7179 & 0.5211 \\
+\textbf{ET\_C3} \emph{(không biomarker)} & \texttt{04} & 0.5140 & 0.7144 & 0.5098 \\
+\textbf{CatBoost\_C4\_Native} & \texttt{04} (sạch) & 0.4939 & 0.7167 & 0.4951 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\caption{Đối chứng phân loại 929 lỗi của \texttt{CatBoost\_C5\_MedianInd} với \texttt{TabPFN v3.5} và \texttt{ET\_tuned}.}
+\begin{tabularx}{\textwidth}{@{} L{3.65cm} C{1.65cm} C{1.60cm} C{1.85cm} Y @{}}
+\toprule
+\textbf{Nhóm lỗi} & \textbf{Số ca (\%)} & \textbf{ET sửa} & \textbf{TabPFN sửa} & \textbf{Ý nghĩa chẩn đoán} \\
+\midrule
+\textbf{E1\_Threshold\_Flip} & 72 (7,8\%) & 21 (29,2\%) & \textbf{23 (31,9\%)} & 64/72 ca AD bị OOF-Tuned của CatBoost ép sang MCI; \texttt{Blend\_TabPFN\_C5} có 0 ca bị phá AD$\rightarrow$MCI. \\
+\textbf{E2\_HighConf\_BioCog} & 209 (22,5\%) & 9 (4,3\%) & \textbf{12 (5,7\%)} & Bất đồng sinh học vs nhận thức (\texttt{MMSE}) khi \texttt{MMSE} bị khóa. \\
+\textbf{E3\_Missing\_Key\_Bio} & 282 (30,4\%) & 46 (16,3\%) & \textbf{57 (20,2\%)} & Thiếu \texttt{AMYLOID\_PET} ($n=514$): lỗi CB 45,72\% vs \texttt{Blend\_TabPFN\_C5} 43,39\%. \\
+\textbf{E4\_Borderline\_Ambig.} & 173 (18,6\%) & 32 (18,5\%) & \textbf{33 (19,1\%)} & Vùng xám ranh giới; có thể lọc qua triage theo độ tin cậy. \\
+\textbf{E5\_Model\_Variance} & 193 (20,8\%) & 23 (11,9\%) & \textbf{28 (14,5\%)} & Phương sai đơn mô hình; giảm bằng ensemble đa họ ($\kappa_{\text{CB,PFN}}=0{,}7344$). \\
+\midrule
+\textbf{Tổng cộng} & \textbf{929 (42,71\%)} & \textbf{131 (14,1\%)} & \textbf{153 (16,5\%)} & Tổng lỗi 905/2.175 (41,61\%), lãi ròng \textbf{+24 ca đúng} (153 cứu vs 129 sai lại). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\linewidth]{results/part4_tabpfn_ext06_outputs/fig1_oof_vs_ext06_overview.png}
+\caption{Tổng quan OOF nội bộ so với kiểm chứng ngoại viện \texttt{06} (\texttt{Ext06}).}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\linewidth]{results/part4_ext06_outputs/fig_3m_1_error_taxonomy_comparison.png}
+\caption{So sánh phân loại 929 lỗi E1--E5 giữa \texttt{CatBoost}, \texttt{ET} và \texttt{TabPFN v3.5}.}
+\end{figure}
+
+\textbf{Kết luận cập nhật cho Phần 4:}
+\begin{enumerate}
+    \item \texttt{CatBoost\_C4\_Native} sụp đổ (0,4939; 110 ca AD$\leftrightarrow$CN) do lệ thuộc \texttt{AMYLOID\_PET}, còn \texttt{TabPFN\_C4\_Native} giữ vững 0,5555 (49 ca).
+    \item \texttt{TabPFN v3.5} dẫn đầu toàn diện trên \texttt{06}: \texttt{Blend\_TabPFN\_C5} đạt đỉnh Macro-F1 = 0,5585; \texttt{TabPFN\_C5\_IterImp} đạt đỉnh MAUC = 0,7505, AD$\leftrightarrow$CN = 42.
+    \item \textbf{Trần hiệu năng khi khóa \texttt{MMSE}:} Nhóm E2 gần như không cứu được (4,3\%--5,7\%), khó vượt xa $\sim$0,56 trên \texttt{06} nếu thiếu nhận thức (\texttt{MMSE}).
+\end{enumerate}
+
+\subsection{Thí nghiệm mở rộng trên \texttt{06} (\texttt{All27}, \texttt{TabPFN v3.5 Thinking} \& \texttt{GLM+Boosting})}
+
+Đánh giá mở rộng bộ 27 đặc trưng (\texttt{All27} = 20 biến \texttt{C5} + 7 thể tích thô/ICV), cơ chế \texttt{TabPFN v3.5 Thinking Mode} (\texttt{effort="max"}), tầng \texttt{GLM + Residual Boosting} (5-fold Optuna), và hai mốc tuyến tính/spline (\texttt{Baseline\_LR\_All27}, \texttt{Spline\_LogReg\_All27}), huấn luyện trên \texttt{05} ($n = 2.175$) và đánh giá khóa cứng trên \texttt{06} ($n = 2.175$):
+
+\begin{table}[H]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\caption{Kết quả mở rộng \texttt{All27} trên \texttt{06\_external\_hospital.csv} (\texttt{OOF-Tuned}).}
+\begin{tabularx}{\textwidth}{@{} Y C{1.75cm} c c c c @{}}
+\toprule
+\textbf{Mô hình / Cấu hình (\texttt{All27})} & \textbf{CV} & \textbf{OOF F1} & \textbf{Ext06 F1} & \textbf{Ext06 MAUC} & \textbf{Ext06 BCA} \\
+\midrule
+\textbf{Blend 0.7$\times$TabPFN Think + 0.3$\times$CB\_3Seed} & 5 / 10-fold & 0.6005 & \textbf{0.5646} & \textbf{0.7621} & --- \\
+\textbf{Blend\_CB3Seed+StackLocal} & 10-fold & 0.5969 & \textbf{0.5646} & 0.7586 & \textbf{0.5590} \\
+\textbf{TabPFN v3.5 Thinking (max)} & 5-fold & 0.5990 & 0.5615 & 0.7611 & 0.5521 \\
+\textbf{GLM+XGBoost\_Optuna} & 5-fold & 0.5992 & 0.5571 & 0.7515 & 0.5512 \\
+\textbf{GLM+CatBoost\_Optuna} & 5-fold & 0.5944 & 0.5548 & 0.7510 & 0.5500 \\
+\textbf{Blend\_GLMBoostOpt+TabPFN(0.7)} & 5-fold & \textbf{0.6018} & 0.5548 & 0.7589 & 0.5438 \\
+\textbf{GLM\_Optuna} \emph{(IterImp + ElasticNet)} & 5-fold & 0.5941 & 0.5539 & 0.7496 & 0.5510 \\
+\textbf{Spline\_LogReg\_All27} & 5-fold & 0.5932 & 0.5528 & 0.7480 & 0.5454 \\
+\textbf{GLM+LightGBM\_Optuna} & 5-fold & 0.5996 & 0.5525 & 0.7513 & 0.5499 \\
+\textbf{Baseline\_LR\_All27} & 5-fold & 0.5927 & 0.5437 & 0.7416 & 0.5415 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\linewidth]{results/part4_tabpfn_thinking_outputs/fig_tabpfn_thinking_overview.png}
+\caption{Tổng quan \texttt{TabPFN v3.5 Thinking Mode} (\texttt{All27}, \texttt{effort="max"}).}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\linewidth]{results/part4_ext06_outputs/fig_optuna_2_ext06_comparison.png}
+\caption{So sánh hiệu năng \texttt{GLM + Residual Boosting} tối ưu bằng Optuna trên \texttt{Ext06}.}
+\end{figure}
+
+\textbf{3 kết luận chính từ thí nghiệm mở rộng:}
+\begin{enumerate}
+    \item \textbf{Cải thiện so với \texttt{Baseline\_LR\_All27} (0,5437):} Chỉ riêng mở rộng spline mượt (\texttt{Spline\_LogReg\_All27}) đã nâng Ext06 Macro-F1 lên \textbf{0,5528} (+0,0091, giảm lỗi AD$\leftrightarrow$CN từ 58 xuống \textbf{39 ca}); \texttt{TabPFN v3.5 Thinking (max)} đạt \textbf{0,5615} (+0,0178, MAUC = 0,7611); blend với \texttt{CB\_3Seed\_All27} đạt đỉnh \textbf{0,5646} (+0,0209, \textbf{MAUC = 0,7621}).
+    \item \textbf{Cải thiện an toàn lâm sàng:} \texttt{GLM + Residual Boosting} (depth = 2--3) khi ghép \texttt{TabPFN} hạ lỗi AD$\leftrightarrow$CN xuống kỷ lục \textbf{36 ca}.
+    \item \textbf{Xác nhận trần $\sim$0,56--0,565:} Mọi hướng mở rộng khi khóa \texttt{MMSE} đều hội tụ quanh ngưỡng này (\emph{Bayes error floor} của bảng \texttt{06}).
+\end{enumerate}
+
+% =====================================================================
+\section*{Tài liệu tham khảo \& Phụ lục LLM}
+\addcontentsline{toc}{section}{Tài liệu tham khảo \& Phụ lục LLM}
+
+\subsection*{Tài liệu tham khảo}
+\begin{enumerate}
+    \item Petersen, R. C. et al. (2010). \emph{Alzheimer's Disease Neuroimaging Initiative (ADNI): clinical characterization}. \textbf{Neurology}, 74(3), 201--209. DOI: \texttt{10.1212/WNL.0b013e3181cb3e25} (\texttt{docs/petersen2010.pdf}).
+    \item Schaefer, A. et al. (2018). \emph{Local-Global Parcellation of the Human Cerebral Cortex from Intrinsic Functional Connectivity MRI}. \textbf{Cerebral Cortex}, 28(9), 3095--3114. DOI: \texttt{10.1093/cercor/bhx179} (\texttt{docs/bhx179.pdf}).
+    \item Marinescu, R. V. et al. (2020/2021). \emph{TADPOLE Challenge: Prediction of Longitudinal Evolution in Alzheimer's Disease} (\texttt{docs/2001.09016v1.pdf}, \texttt{docs/2002.03419v2.pdf}).
+    \item Valverde, S. et al. \emph{Assessing the Accuracy and Reproducibility of PARIETAL: A Deep Learning Brain Extraction Algorithm} (\texttt{docs/Assessing\_the\_Accuracy\_and\_Reproducibili.pdf}).
+\end{enumerate}
+
+\subsection*{Phụ lục: Nhật ký sử dụng LLM \& Ví dụ tự kiểm chứng}
+\begin{itemize}
+    \item \textbf{Công cụ \& Câu hỏi đã dùng:} Tra cứu từ điển biến ADNIMERGE (FreeSurfer, Elecsys CSF, PET SUVR) và quy ước đặt tên 200 vùng vỏ não Schaefer 2018 (\texttt{LH\_}/\texttt{RH\_}, 7 mạng lưới Yeo).
+    \item \textbf{Ví dụ kiểm chứng \& chỉnh sửa bằng dữ liệu:} Giả định ban đầu cho rằng \texttt{Default\_asymmetry = LH\_Default\_mean - RH\_Default\_mean} bị bác bỏ khi kiểm tra thực tế trên \texttt{04\_multimodal\_complete.csv} (sai lệch tối đa 0,0896). Sau khi kiểm chứng lại, công thức chính xác là chỉ số bất đối xứng chuẩn hóa:
+    \[\text{Default\_asymmetry} = \frac{\text{LH\_Default\_mean} - \text{RH\_Default\_mean}}{(\text{LH\_Default\_mean} + \text{RH\_Default\_mean}) / 2}\]
+    với sai lệch tối đa chỉ $4{,}22\times 10^{-8}$.
+\end{itemize}
+
+\end{document}
