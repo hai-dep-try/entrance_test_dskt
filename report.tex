@@ -1,8 +1,8 @@
 \documentclass[12pt,a4paper]{article}
 \usepackage{fontspec}
 \defaultfontfeatures{Ligatures=TeX}
-\setmainfont{Latin Modern Roman}
-\setmonofont{Latin Modern Mono}[Scale=0.92]
+\setmainfont{TeX Gyre Pagella}
+\setmonofont{Consolas}[Scale=0.88]
 \usepackage[vietnamese]{babel}
 \usepackage[margin=2.0cm]{geometry}
 \usepackage{amsmath,amssymb}
@@ -242,16 +242,41 @@ Tất cả mô hình sử dụng \textbf{9 đặc trưng}, đánh giá bằng 5-
 
 \emph{\footnotesize (Ghi chú: Bảng chọn 21 cấu hình đại diện tốt nhất cho từng mô hình cùng các mốc đối chứng \texttt{TabPFN v3.5 (Default)}, \texttt{Baseline LR} và \texttt{DummyClassifier}; toàn bộ 37 cấu hình chi tiết lưu tại \texttt{results/benchmarks/}.)}
 
-\subsection{Phân tích kết quả và phân tích lỗi}
+\subsection{Phân tích kết quả và phân tích lỗi (quy trình 3 tầng)}
+
+Để đảm bảo nhất quán và bám sát \texttt{guide.md}, kết quả và lỗi trên \texttt{test\_01} ($n = 435$) được phân tích từ tổng quan đến chi tiết theo \textbf{3 tầng} (dùng \texttt{Macro-F1}/\texttt{MAUC}/\texttt{BCA}, số mẫu $n$ và trung vị trực quan, không dùng kiểm định thống kê phức tạp):
+
+\textbf{Tầng 1 --- Đối chiếu 6 họ mô hình với \texttt{Baseline LR}:}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.97\linewidth]{results/part3_charts/01_part3_family_vs_baseline_lr.png}
+\caption{Đối chiếu đại diện tốt nhất của 6 họ mô hình với \texttt{Baseline LR} trên \texttt{test\_01}.}
+\end{figure}
 
 \begin{itemize}
-    \item \textbf{Cây cổ điển (\texttt{RF\_tuned} \& \texttt{ET\_tuned}) vs \texttt{Baseline LR}:}
-    \begin{itemize}
-        \item \texttt{RF\_default\_none} đạt Accuracy cao (0,5425) nhưng bỏ sót nặng AD (Recall 0,1739, BCA = 0,4657) và overfit mạnh (Train = 1,0000). Bật \texttt{class\_weight} và tinh chỉnh (\texttt{RF\_tuned}, 210/435 lỗi) giảm overfit nhưng MAUC (0,7077) và BCA (0,5006) vẫn kém \texttt{Baseline LR} (0,7225; 0,5424).
-        \item Ở \texttt{ET\_tuned} (201/435 lỗi), lớp \texttt{MCI} ($n=194$) sai cao nhất (108/194 = 55,7\%: 74 MCI$\rightarrow$CN, 34 MCI$\rightarrow$AD). Kiểm định Mann-Whitney U so với MCI$\rightarrow$MCI ($n=86$) xác nhận 2 nhóm lỗi bị kéo về 2 phía đối lập trên đúng các biến teo não (\texttt{Hippocampus}: 0,0047 vs 0,0043, $p = 1{,}21\times 10^{-15}$ cho MCI$\rightarrow$CN; 0,0041 vs 0,0043, $p = 3{,}24\times 10^{-10}$ cho MCI$\rightarrow$AD), còn \texttt{AGE} không khác biệt ($p > 0{,}12$).
-    \end{itemize}
-    \item \textbf{Phân tích Feature Importance \& 181 ca sai của \texttt{TabPFN v3.5 (OOF-Tuned)}:}
+    \item \textbf{Tuyến tính (\texttt{Baseline LR}):} 5-fold CV = 0,4620, Test Macro-F1 = 0,4875, MAUC = 0,7225, BCA = 0,5424 --- mốc chuẩn dễ diễn giải nhưng biên quyết định thẳng hạn chế trên dữ liệu chồng lấn.
+    \item \textbf{Cây \& GBDT (\texttt{ET\_tuned}, \texttt{CatBoost}, \texttt{LGBM}, \texttt{RF\_tuned}):} Đạt đỉnh ở \texttt{ET\_tuned} (0,5169; +0,0294), theo sau là \texttt{CatBoost\_tuned} (0,5106), \texttt{LGBM\_tuned} (0,5098), \texttt{HGB} (0,4990) và \texttt{RF\_tuned} (0,4976). Nhóm cây khó vượt $\sim$0,51 vì phép cắt vuông góc theo từng trục kém phù hợp với 9 biến MRI liên tục chồng lấn mượt (\texttt{RF\_default} bị overfit và \texttt{CatBoost}/\texttt{LGBM} dự đoán rất giống nhau).
+    \item \textbf{Xác suất cổ điển phi tuyến (\texttt{Spline\_LogReg}, \texttt{Poly2\_LogReg}, \texttt{QDA\_Reg03}):} \texttt{Spline\_LogReg} đạt 0,5518 (+0,0643; MAUC = 0,7275; BCA = 0,5518) nhờ bẻ cong mượt biên quyết định mà ít overfit trên tập nhỏ.
+    \item \textbf{\texttt{GLM + Residual Boosting} (\texttt{GLM+XGB/CB/LGB}):} \texttt{GLM+XGB} đạt 0,5544 (+0,0669; MAUC = 0,7231; BCA = 0,5581) nhờ nền xác suất tuyến tính ổn định kết hợp cây phần dư nông.
+    \item \textbf{Tabular Neural Networks (\texttt{ModernNCA\_Ens}, \texttt{RealMLP\_TD}):} \texttt{ModernNCA\_Ens} đạt \textbf{5-fold CV = 0,5023 (hạng \#1 trên CV)} và Test Macro-F1 = 0,5513 (+0,0638), bắt đúng 117/194 ca \texttt{MCI}.
+    \item \textbf{Tabular Foundation Models (\texttt{TabPFN v3.5}, \texttt{TabICL v2}, \texttt{Causilo 1.5}):} Dẫn đầu với \textbf{\texttt{TabPFN v3.5 (OOF-Tuned)}} đạt \textbf{Test Macro-F1 = 0,5743} (+0,0868; MAUC = 0,7350; BCA = 0,5689; riêng bước tối ưu ngưỡng \texttt{OOF-Tuned} giúp tăng từ 0,5229 lên 0,5743).
 \end{itemize}
+
+\textbf{Tầng 2 --- Đối chứng cấu trúc lỗi giữa các đại diện mạnh nhất:}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\linewidth]{results/part3_charts/02_part3_error_comparison_3models.png}
+\caption{So sánh phân bố lỗi trên \texttt{test\_01} giữa \texttt{TabPFN v3.5}, \texttt{GLM+XGB} và \texttt{Spline\_LogReg}.}
+\end{figure}
+
+\begin{itemize}
+    \item \textbf{Tổng lỗi \& lỗi nhảy cóc AD$\leftrightarrow$CN:} \texttt{TabPFN v3.5} sai ít nhất (181/435 = 41,6\%; 12 ca AD$\leftrightarrow$CN), tiếp theo là \texttt{GLM+XGB} (190 lỗi; 16 ca), \texttt{Spline\_LogReg} (192 lỗi; 17 ca) và mốc cây \texttt{ET\_tuned} (201 lỗi).
+    \item \textbf{Chồng lấn lỗi \& tính bổ trợ:} Cả 3 mô hình top đầu \textbf{sai giống nhau trên 158 ca} --- chứng tỏ rào cản chính nằm ở dữ liệu MRI đơn thuần thay vì thuật toán yếu. Dù vậy, \texttt{GLM+XGB} sửa được 21 ca sai của \texttt{TabPFN v3.5} (nổi bật ở CN$\rightarrow$MCI: 49 vs 58), còn \texttt{Spline\_LogReg} sửa được 13 ca.
+\end{itemize}
+
+\textbf{Tầng 3 --- Giải phẫu trực quan nguyên nhân lỗi trên mô hình dẫn đầu (\texttt{TabPFN v3.5}):}
 
 \begin{figure}[H]
 \centering
@@ -260,7 +285,20 @@ Tất cả mô hình sử dụng \textbf{9 đặc trưng}, đánh giá bằng 5-
 \end{figure}
 
 \begin{itemize}
-    \item \textbf{Quan sát chính:} Top 3 biến teo não chiếm \textbf{71,4\%} tầm quan trọng; \textbf{93,4\% (169/181)} ca sai là nhầm giữa 2 giai đoạn liền kề, chỉ \textbf{12 ca} nhảy cóc AD$\leftrightarrow$CN. Cả 5 nhóm lỗi đều khác biệt rất có ý nghĩa trên bộ 3 biến đầu bảng ($p < 3\times 10^{-4}$ đến $6{,}5\times 10^{-18}$, Mann-Whitney U so với nhóm đoán đúng cùng lớp).
+    \item \textbf{Dạng lỗi nổi bật (kèm số mẫu $n$):} Trong 181/435 ca sai của \texttt{TabPFN v3.5}, có tới \textbf{93,4\% (169/181)} là nhầm giữa hai giai đoạn liền kề (MCI$\rightarrow$CN: 62, CN$\rightarrow$MCI: 58, AD$\rightarrow$MCI: 29, MCI$\rightarrow$AD: 20), chỉ \textbf{12 ca (6,6\%)} nhảy cóc AD$\leftrightarrow$CN. Lớp trung gian \texttt{MCI} ($n=194$) chiếm 82/181 ca sai (45,3\%).
+    \item \textbf{Kiểm tra giả thuyết bằng trung vị \& biểu đồ hộp (lớp \texttt{MCI}, $n = 194$):}
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.97\linewidth]{results/part3_charts/04_tabpfn_mci_error_boxplot.png}
+\caption{So sánh trực quan phân bố \texttt{Hippocampus/ICV} và \texttt{Ventricles/ICV} giữa nhóm đoán đúng và đoán sai trong lớp \texttt{MCI} (\texttt{TabPFN v3.5}, $n = 194$).}
+\end{figure}
+
+\begin{itemize}
+    \item Nhóm đoán nhầm nhẹ hơn \textbf{MCI$\rightarrow$CN ($n=62$)}: trung vị \texttt{Hippocampus} \textbf{cao hơn} (0,0047 vs 0,0043) và \texttt{Ventricles} \textbf{nhỏ hơn} (0,0212 vs 0,0256) so với nhóm đoán đúng MCI$\rightarrow$MCI ($n=112$).
+    \item Nhóm đoán nhầm nặng hơn \textbf{MCI$\rightarrow$AD ($n=20$)}: ngược lại có \texttt{Hippocampus} \textbf{thấp hơn hẳn} (0,0039 vs 0,0043) và \texttt{Ventricles} \textbf{giãn rộng hơn} (0,0314 vs 0,0256).
+    \item \textbf{Phân biệt Quan sát vs. Giả thuyết giải thích:} \emph{Quan sát} là Top 3 biến teo não chiếm \textbf{71,4\%} tầm quan trọng và các ca \texttt{MCI} sai đều lệch rõ về phía \texttt{CN} hoặc \texttt{AD}. \emph{Giả thuyết giải thích} là giai đoạn trung gian \texttt{MCI} chồng lấn tự nhiên trên MRI cấu trúc nên mô hình cần thêm dấu ấn sinh học đặc hiệu hơn.
 \end{itemize}
 
 \begin{table}[H]
@@ -284,32 +322,7 @@ MCI$\rightarrow$CN vs MCI$\rightarrow$MCI (1.080) & \texttt{SYN\_INT\_001922} (M
 \end{table}
 
 \begin{itemize}
-    \item \textbf{Giả thuyết giải thích:} Phần lỗi còn lại mang tính bất khả kháng (\emph{irreducible overlap}) trên MRI đơn thuần; muốn giải quyết cần bổ sung dấu ấn sinh học (\texttt{ABETA}, \texttt{TAU}, \texttt{PTAU}, \texttt{FDG}, \texttt{AMYLOID\_PET}) ở Phần~4.
-\end{itemize}
-
-\textbf{So sánh lỗi trên \texttt{test\_01} ($n = 435$) giữa \texttt{TabPFN v3.5}, \texttt{GLM+XGB} và \texttt{Spline\_LogReg} (\texttt{OOF-Tuned}):}
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.90\linewidth]{results/part3_charts/02_part3_error_comparison_3models.png}
-\caption{So sánh phân bố lỗi trên \texttt{test\_01} giữa \texttt{TabPFN v3.5}, \texttt{GLM+XGB} và \texttt{Spline\_LogReg}.}
-\end{figure}
-
-\begin{itemize}
-    \item \textbf{Độ chồng lấn \& tính bổ trợ:} Cả 3 mô hình sai giống nhau trên \textbf{158 ca} (chủ yếu do chồng lấn khi chỉ dùng MRI cấu trúc). \texttt{GLM+XGB} khác biệt nhất với \texttt{TabPFN v3.5} (Cohen's $\kappa = 0{,}7955$, sửa được 21 ca sai của \texttt{TabPFN v3.5}, nổi bật ở CN$\rightarrow$MCI: 49 vs 58), còn \texttt{Spline\_LogReg} gần \texttt{TabPFN v3.5} hơn ($\kappa = 0{,}8455$, sửa 13 ca).
-\end{itemize}
-
-\textbf{Tổng kết Phần 3 (Đối chiếu 6 hệ mô hình với \texttt{Baseline LR} trên \texttt{01\_mri\_summary\_dx.csv}):}
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.97\linewidth]{results/part3_charts/01_part3_family_vs_baseline_lr.png}
-\caption{Đối chiếu đại diện tốt nhất của 6 họ mô hình với \texttt{Baseline LR} trên \texttt{test\_01}.}
-\end{figure}
-
-\begin{itemize}
-    \item \textbf{Điểm nhấn chính:} Từ mốc \texttt{Baseline LR} (0,4875), tất cả họ mô hình mới đều cải thiện rõ trên Test Macro-F1 --- \textbf{Cây/GBDT} (\texttt{ET\_tuned}: 0,5169), \textbf{Neural Net} (\texttt{ModernNCA\_Ens}: 0,5513), \textbf{Xác suất cổ điển phi tuyến} (\texttt{Spline\_LogReg}: 0,5518), \textbf{GLM + Residual Boosting} (\texttt{GLM+XGB}: 0,5544), và dẫn đầu là \textbf{TFM} (\texttt{TabPFN v3.5}: 0,5743, $+0{,}0868$).
-    \item \textbf{Kết luận chuyển sang Phần 4:} Dù Test Macro-F1 tăng mạnh (một phần nhờ tối ưu ngưỡng \texttt{OOF-Tuned}), điểm \textbf{5-fold CV} của các mô hình mạnh nhất vẫn hội tụ quanh $\sim$0,49--0,50 trên 9 biến MRI đơn thuần --- khẳng định cần mở rộng sang dữ liệu đa phương thức (CSF/PET) ở Phần~4.
+    \item \textbf{Kết luận chuyển sang Phần 4:} Dù các họ mô hình mới cải thiện rất rõ so với \texttt{Baseline LR} (+0,06 đến +0,09 Test Macro-F1), điểm \textbf{5-fold CV} đều hội tụ quanh $\sim$0,49--0,50 và 158 ca sai giống nhau trên 9 biến MRI --- khẳng định cần mở rộng sang dữ liệu đa phương thức (\texttt{APOE4}, vỏ não, CSF/PET) ở Phần~4.
 \end{itemize}
 
 % =====================================================================
@@ -391,8 +404,8 @@ MCI$\rightarrow$CN vs MCI$\rightarrow$MCI (1.080) & \texttt{SYN\_INT\_001922} (M
 
 \textbf{Kiểm chứng ngoại viện \& thích ứng miền trên \texttt{06\_external\_hospital.csv}:}
 \begin{itemize}
-    \item \textbf{Cơ sở:} \texttt{06} (2.175 mẫu, 0 ID trùng) có tuổi trung bình cao hơn rõ rệt (75,35 vs 73,46 ở \texttt{04}/\texttt{05}, KS = 0,2308, $p = 3{,}45\times 10^{-51}$) và tỷ lệ thiếu 5 biến CSF/PET tăng lên \textbf{22,90\%--24,60\%} (gấp $\sim$1,5 lần \texttt{05}, 192 ca thiếu $\ge 3$ biomarker).
-    \item \textbf{Giả thuyết:} Khi chuyển sang bệnh viện ngoài, mô hình cây (\texttt{CatBoost\_tuned}, \texttt{ET\_tuned}) sẽ ít sụt Macro-F1 ở phân nhóm thiếu nhiều biomarker hơn \texttt{TabPFN v3.5}, và một ensemble lai (\texttt{TabPFN + CatBoost}, Cohen's $\kappa = 0{,}76$ ở \texttt{C5}) sẽ tối ưu đồng thời Macro-F1, MAUC và an toàn AD$\leftrightarrow$CN.
+    \item \textbf{Cơ sở:} \texttt{06} (2.175 mẫu, 0 ID trùng) có tuổi trung bình cao hơn rõ rệt (75,35 vs 73,46 ở \texttt{04}/\texttt{05}) và tỷ lệ thiếu 5 biến CSF/PET tăng lên \textbf{22,90\%--24,60\%} (gấp $\sim$1,5 lần \texttt{05}, 192 ca thiếu $\ge 3$ biomarker).
+    \item \textbf{Giả thuyết:} Khi chuyển sang bệnh viện ngoài, mô hình cây (\texttt{CatBoost\_tuned}, \texttt{ET\_tuned}) sẽ ít sụt Macro-F1 ở phân nhóm thiếu nhiều biomarker hơn \texttt{TabPFN v3.5}, và một ensemble lai (\texttt{TabPFN + CatBoost}, có 64/435 ca dự đoán khác nhau ở \texttt{C5}) sẽ tối ưu đồng thời Macro-F1, MAUC và an toàn AD$\leftrightarrow$CN.
     \item \textbf{Thiết kế \& Tiêu chí:} Huấn luyện trên 100\% bảng \texttt{05} ($n = 2.175$), đánh giá khóa cứng trên \texttt{06} ($n = 2.175$), giải phẫu sai số theo nhóm tuổi và số biomarker thiếu. Nếu sụt mạnh ở nhóm tuổi cao/thiếu nặng thì ưu tiên tái hiệu chỉnh ngưỡng và trọng số blend; nếu ổn định thì chuyển sang đa nhiệm (\texttt{DX} + hồi quy \texttt{MMSE}).
     \item \textbf{Giới hạn:} Dữ liệu mô phỏng dựa trên ADNI (\texttt{ADNI\_based\_synthetic}); cần hiệu chuẩn lại trên dữ liệu lâm sàng thực trước khi triển khai.
 \end{itemize}
@@ -440,7 +453,7 @@ Toàn bộ 3 họ mô hình (\texttt{TabPFN v3.5}, \texttt{CatBoost\_tuned}, \te
 \textbf{E2\_HighConf\_BioCog} & 209 (22,5\%) & 9 (4,3\%) & \textbf{12 (5,7\%)} & Bất đồng sinh học vs nhận thức (\texttt{MMSE}) khi \texttt{MMSE} bị khóa. \\
 \textbf{E3\_Missing\_Key\_Bio} & 282 (30,4\%) & 46 (16,3\%) & \textbf{57 (20,2\%)} & Thiếu \texttt{AMYLOID\_PET} ($n=514$): lỗi CB 45,72\% vs \texttt{Blend\_TabPFN\_C5} 43,39\%. \\
 \textbf{E4\_Borderline\_Ambig.} & 173 (18,6\%) & 32 (18,5\%) & \textbf{33 (19,1\%)} & Vùng xám ranh giới; có thể lọc qua triage theo độ tin cậy. \\
-\textbf{E5\_Model\_Variance} & 193 (20,8\%) & 23 (11,9\%) & \textbf{28 (14,5\%)} & Phương sai đơn mô hình; giảm bằng ensemble đa họ ($\kappa_{\text{CB,PFN}}=0{,}7344$). \\
+\textbf{E5\_Model\_Variance} & 193 (20,8\%) & 23 (11,9\%) & \textbf{28 (14,5\%)} & Phương sai đơn mô hình; giảm bằng ensemble đa họ (tương quan đúng/sai CB vs TabPFN = 0,7344). \\
 \midrule
 \textbf{Tổng cộng} & \textbf{929 (42,71\%)} & \textbf{131 (14,1\%)} & \textbf{153 (16,5\%)} & Tổng lỗi 905/2.175 (41,61\%), lãi ròng \textbf{+24 ca đúng} (153 cứu vs 129 sai lại). \\
 \bottomrule

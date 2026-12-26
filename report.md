@@ -135,16 +135,43 @@ Tất cả mô hình sử dụng **9 đặc trưng** (`AGE`, `PTGENDER`, `PTEDUC
 
 *(Ghi chú: Bảng trên chọn 21 cấu hình đại diện tốt nhất cho từng mô hình cùng các mốc đối chứng `TabPFN v3.5 (Default)`, `Baseline LR` và `DummyClassifier`; toàn bộ 37 cấu hình chi tiết được lưu đầy đủ tại `results/benchmarks/`.)*
 
-### 3.4 Phân tích kết quả và phân tích lỗi
-* **Cây cổ điển (`RF_tuned` & `ET_tuned`) vs `Baseline LR`:**
-  * `RF_default_none` đạt Accuracy cao (`0.5425`) nhưng bỏ sót nặng `AD` (Recall `0.1739`, `BCA = 0.4657`) và overfit mạnh (`Train = 1.0000`). Bật `class_weight` và tinh chỉnh (`RF_tuned`, `210/435` lỗi) giảm overfit nhưng `MAUC` (`0.7077`) và `BCA` (`0.5006`) vẫn kém `Baseline LR` (`0.7225`, `0.5424`).
-  * Ở **`ET_tuned`** (`201/435` lỗi), lớp **`MCI` (`n=194`) sai cao nhất (`108/194 = 55,7%`: `74` `MCI → CN`, `34` `MCI → AD`)**. Kiểm định Mann-Whitney U so với `MCI → MCI` (`n=86`) xác nhận 2 nhóm lỗi bị kéo về 2 phía đối lập trên đúng các biến teo não (`Hippocampus`: `0.0047` vs `0.0043`, `p=1.21e-15` cho `MCI → CN`; `0.0041` vs `0.0043`, `p=3.24e-10` cho `MCI → AD`), còn `AGE` không khác biệt (`p > 0.12`).
-* **Phân tích Feature Importance & 181 ca sai của `TabPFN v3.5 (OOF-Tuned)`** ([tabcli-v2.ipynb](notebooks/kaggle/03b_part3_tfm_tabpfn_tabicl_causilo_gpu.ipynb), [tabpfn_test_preds.csv](results/tabpfn_test_preds.csv)):
+### 3.4 Phân tích kết quả và phân tích lỗi (quy trình 3 tầng)
+
+Để đảm bảo nhất quán và bám sát `guide.md`, kết quả và lỗi trên `test_01` ($n = 435$) được phân tích từ tổng quan đến chi tiết theo **3 tầng** (so sánh bằng `Macro-F1`/`MAUC`/`BCA`, số mẫu `n` và trung vị trực quan, không phụ thuộc kiểm định thống kê phức tạp):
+
+#### Tầng 1 — Đối chiếu 6 họ mô hình với `Baseline LR`
+
+![Đối chiếu đại diện tốt nhất của 6 họ mô hình với Baseline LR trên test_01](results/part3_charts/01_part3_family_vs_baseline_lr.png)
+
+* **Tuyến tính (`Baseline LR`):** `5-fold CV = 0.4620`, `Test Macro-F1 = 0.4875`, `MAUC = 0.7225`, `BCA = 0.5424` — mốc chuẩn dễ diễn giải, nhưng biên quyết định thẳng hạn chế trên dữ liệu chồng lấn.
+* **Cây & GBDT (`ET_tuned`, `CatBoost`, `LGBM`, `RF_tuned`):** Đạt đỉnh ở `ET_tuned` (`0.5169`, `+0.0294`), theo sau là `CatBoost_tuned` (`0.5106`), `LGBM_tuned` (`0.5098`), `HGB` (`0.4990`) và `RF_tuned` (`0.4976`). Nhóm cây khó vượt ngưỡng `~0.51` vì phép cắt vuông góc theo từng trục kém phù hợp khi chỉ có 9 biến MRI liên tục chồng lấn mượt (ngoài ra `RF_default` bị overfit nặng và `CatBoost`/`LGBM` cho dự đoán rất giống nhau).
+* **Xác suất cổ điển phi tuyến (`Spline_LogReg`, `Poly2_LogReg`, `QDA_Reg03`):** `Spline_LogReg` đạt `0.5518` (`+0.0643`, `MAUC = 0.7275`, `BCA = 0.5518`) nhờ bẻ cong mượt biên quyết định mà vẫn ít overfit trên tập dữ liệu nhỏ.
+* **`GLM + Residual Boosting` (`GLM+XGB/CB/LGB`):** `GLM+XGB` đạt `0.5544` (`+0.0669`, `MAUC = 0.7231`, `BCA = 0.5581`) nhờ kết hợp nền xác suất tuyến tính ổn định với cây phần dư nông sửa các vùng phi tuyến cục bộ.
+* **Tabular Neural Networks (`ModernNCA_Ens`, `RealMLP_TD`):** `ModernNCA_Ens` đạt **`5-fold CV = 0.5023` (cao nhất toàn bảng trên CV)** và `Test Macro-F1 = 0.5513` (`+0.0638`), bắt đúng `117/194` ca `MCI`.
+* **Tabular Foundation Models (`TabPFN v3.5`, `TabICL v2`, `Causilo 1.5`):** Dẫn đầu toàn bảng với **`TabPFN v3.5 (OOF-Tuned)`** đạt **`Test Macro-F1 = 0.5743`** (`+0.0868`, `MAUC = 0.7350`, `BCA = 0.5689`; lưu ý riêng bước tối ưu ngưỡng `OOF-Tuned` giúp tăng từ `0.5229` lên `0.5743`).
+
+#### Tầng 2 — Đối chứng cấu trúc lỗi giữa các đại diện mạnh nhất
+
+![So sánh phân bố lỗi trên test_01 giữa TabPFN v3.5, GLM+XGB và Spline_LogReg](results/part3_charts/02_part3_error_comparison_3models.png)
+
+* **So sánh tổng lỗi & lỗi nhảy cóc `AD ↔ CN`:** `TabPFN v3.5` sai ít nhất (`181/435 = 41,6%`, `12` ca `AD ↔ CN`), tiếp theo là `GLM+XGB` (`190` lỗi, `16` ca `AD ↔ CN`), `Spline_LogReg` (`192` lỗi, `17` ca `AD ↔ CN`) và mốc cây `ET_tuned` (`201` lỗi).
+* **Chồng lấn lỗi & tính bổ trợ:** Cả 3 mô hình top đầu (`TabPFN v3.5`, `GLM+XGB`, `Spline_LogReg`) **sai giống nhau trên `158` ca** — cho thấy rào cản chính nằm ở dữ liệu MRI đơn thuần chứ không phải do thuật toán yếu. Tuy vậy, `GLM+XGB` sửa được `21` ca sai của `TabPFN v3.5` (nổi bật ở `CN → MCI`: `49` vs `58`), còn `Spline_LogReg` sửa được `13` ca.
+
+#### Tầng 3 — Giải phẫu trực quan nguyên nhân lỗi trên mô hình dẫn đầu (`TabPFN v3.5`)
 
 ![Permutation Feature Importance và phân bố 181 ca sai của TabPFN v3.5](results/part3_charts/03_tabpfn_feature_importance_and_errors.png)
 
-  * **Quan sát chính:** Top 3 biến teo não chiếm **`71,4%`** tầm quan trọng; **`93,4%` (`169/181`)** ca sai là nhầm giữa 2 giai đoạn liền kề, chỉ **`12` ca** nhảy cóc `AD ↔ CN`. Cả 5 nhóm lỗi đều khác biệt rất có ý nghĩa trên bộ 3 biến đầu bảng (`p < 3e-4` đến `6.5e-18`, Mann-Whitney U so với nhóm đoán đúng cùng lớp).
-  * **Đối chiếu cặp bệnh nhân Sai vs. Đúng gần giống nhất (Z-Euclidean trên 9 đặc trưng MRI, ghép `MMSE` từ bảng `02` và CSF/PET từ bảng `04`):**
+* **Dạng lỗi nổi bật (lượng hóa kèm số mẫu `n`):** Trong `181/435` ca sai của `TabPFN v3.5` ([tabpfn_test_preds.csv](results/tabpfn_test_preds.csv)), có tới **`93,4%` (`169/181`)** là nhầm giữa hai giai đoạn liền kề (`MCI → CN: 62`, `CN → MCI: 58`, `AD → MCI: 29`, `MCI → AD: 20`), chỉ **`12` ca (`6,6%`)** nhảy cóc `AD ↔ CN`. Đặc biệt lớp trung gian `MCI` (`n=194`) chiếm `82/181` ca sai (`45,3%`).
+* **Kiểm tra giả thuyết bằng trung vị và biểu đồ hộp (lớp `MCI`, `n = 194`):** Nếu giả thuyết *"mô hình xếp nhầm `MCI` do chỉ số teo não nằm lệch về phía `CN` hoặc `AD`"* là đúng, thì phân bố 2 biến quan trọng nhất (`Hippocampus_ICV_ratio` và `Ventricles_ICV_ratio`) sẽ tách hẳn 3 nhóm `MCI → CN`, `MCI → MCI` và `MCI → AD`:
+
+![Kiểm tra trực quan lỗi lớp MCI trên test_01 của TabPFN v3.5](results/part3_charts/04_tabpfn_mci_error_boxplot.png)
+
+  * Nhóm đoán nhầm nhẹ hơn **`MCI → CN` (`n=62`):** trung vị `Hippocampus` **cao hơn** (`0.0047` vs `0.0043`) và `Ventricles` **nhỏ hơn** (`0.0212` vs `0.0256`) so với nhóm đoán đúng `MCI → MCI` (`n=112`).
+  * Nhóm đoán nhầm nặng hơn **`MCI → AD` (`n=20`):** ngược lại có `Hippocampus` **thấp hơn hẳn** (`0.0039` vs `0.0043`) và `Ventricles` **giãn rộng hơn** (`0.0314` vs `0.0256`).
+* **Phân biệt rõ điều quan sát được và giả thuyết giải thích:**
+  * *Quan sát:* Top 3 biến teo não chiếm **`71,4%`** tầm quan trọng của mô hình; trên `test_01`, các ca `MCI` đoán sai đều có thể tích não/não thất lệch rõ về phía `CN` hoặc `AD`.
+  * *Giả thuyết giải thích:* Giai đoạn trung gian `MCI` có sự chồng lấn tự nhiên trên MRI cấu trúc; mô hình đã học đúng xu hướng sinh học nhưng vẫn sai vì thiếu dấu ấn bệnh lý đặc hiệu hơn.
+* **Bằng chứng mức từng bệnh nhân (đối chiếu 4 cặp Sai vs. Đúng gần giống nhất trên MRI, ghép `MMSE` từ bảng `02` và CSF/PET từ bảng `04`):**
 
 | Cặp đối chiếu (Z-dist) | Ca SAI (SYNTH_ID, nhãn thật → đoán) | Ca ĐÚNG gần nhất (SYNTH_ID, nhãn) | Bằng chứng trên MRI vs. Biến ẩn ngoài Bảng 1 |
 | :--- | :--- | :--- | :--- |
@@ -153,18 +180,7 @@ Tất cả mô hình sử dụng **9 đặc trưng** (`AGE`, `PTGENDER`, `PTEDUC
 | AD->CN vs CN->CN (1.219) | SYN_INT_000214 (AD -> CN) | SYN_INT_001888 (CN -> CN) | Ca AD thậm chí có Hippocampus lớn hơn (0.00467 vs 0.00436); chỉ phân biệt được nhờ MMSE (19.39 vs 29.32), ABETA (659.4 vs 779.7) và PTAU (29.95 vs 20.83). |
 | MCI->CN vs MCI->MCI (1.080) | SYN_INT_001922 (MCI -> CN) | SYN_INT_000784 (MCI -> MCI) | Giống nhau trên 8/9 biến (Hippocampus 0.004371 vs 0.004378), chỉ lệch ở biến số #1 Ventricles_ICV_ratio (0.0198 vs 0.0253) làm nhãn lật sang CN. |
 
-  * **Giả thuyết giải thích:** Phần lỗi còn lại mang tính bất khả kháng (*irreducible overlap*) trên MRI đơn thuần; muốn giải quyết cần bổ sung dấu ấn sinh học (`ABETA`, `TAU`, `PTAU`, `FDG`, `AMYLOID_PET`) ở Phần 4.
-* **So sánh lỗi trên `test_01` (`n = 435`) giữa `TabPFN v3.5`, `GLM+XGB` và `Spline_LogReg` (`OOF-Tuned`):**
-
-![So sánh phân bố lỗi trên test_01 giữa TabPFN v3.5, GLM+XGB và Spline_LogReg](results/part3_charts/02_part3_error_comparison_3models.png)
-
-  * **Độ chồng lấn & tính bổ trợ:** Cả 3 mô hình sai giống nhau trên `158` ca (chủ yếu do chồng lấn khi chỉ dùng MRI cấu trúc). `GLM+XGB` khác biệt nhất với `TabPFN v3.5` (Cohen's $\kappa = 0.7955$, sửa được `21` ca sai của `TabPFN v3.5`, nổi bật ở `CN → MCI`: `49` vs `58`), còn `Spline_LogReg` gần `TabPFN v3.5` hơn ($\kappa = 0.8455$, sửa `13` ca).
-* **Tổng kết Phần 3 (Đối chiếu 6 hệ mô hình với `Baseline LR` trên `01_mri_summary_dx.csv`):**
-
-![Đối chiếu đại diện tốt nhất của 6 họ mô hình với Baseline LR trên test_01](results/part3_charts/01_part3_family_vs_baseline_lr.png)
-
-  * **Điểm nhấn chính:** Từ mốc `Baseline LR` (`0.4875`), tất cả họ mô hình mới đều cải thiện rõ trên `Test Macro-F1` — **Cây/GBDT** (`ET_tuned`: `0.5169`), **Neural Net** (`ModernNCA_Ens`: `0.5513`), **Xác suất cổ điển phi tuyến** (`Spline_LogReg`: `0.5518`), **GLM + Residual Boosting** (`GLM+XGB`: `0.5544`), và dẫn đầu là **TFM** (`TabPFN v3.5`: `0.5743`, `+0.0868`).
-  * **Kết luận chuyển sang Phần 4:** Dù `Test Macro-F1` tăng mạnh (một phần nhờ tối ưu ngưỡng `OOF-Tuned`), điểm **5-fold CV** của các mô hình mạnh nhất vẫn hội tụ quanh **`~0.49–0.50`** trên 9 biến MRI đơn thuần — khẳng định cần mở rộng sang dữ liệu đa phương thức (CSF/PET) ở Phần 4.
+* **Kết luận chuyển sang Phần 4:** Dù các họ mô hình mới cải thiện rất rõ so với `Baseline LR` (`+0.06` đến `+0.09` Test Macro-F1), điểm **5-fold CV** đều hội tụ quanh **`~0.49–0.50`** và `158` ca sai giống nhau trên 9 biến MRI — khẳng định cần bổ sung dữ liệu đa phương thức (`APOE4`, vỏ não, CSF/PET) ở Phần 4.
 
 ---
 
@@ -225,8 +241,8 @@ Tất cả mô hình sử dụng **9 đặc trưng** (`AGE`, `PTGENDER`, `PTEDUC
 ### 4.2 Hướng nghiên cứu ưu tiên
 
 * **Hướng ưu tiên số 1 — Kiểm chứng ngoại viện & thích ứng miền trên `06_external_hospital.csv` (External Validation under Domain Shift & Heavy Missingness):**
-  * **Cơ sở từ phát hiện trước đó:** EDA cho thấy `06_external_hospital.csv` (`2.175` mẫu, `0 SYNTH_ID` trùng với `01`–`05`) có tuổi trung bình cao hơn rõ rệt (`75.35` so với `73.46` ở `04`/`05`, KS = `0.2308`, $p = 3.45 \times 10^{-51}$) và tỷ lệ thiếu 5 biến CSF/PET tăng lên **`22.90%–24.60%`** (gấp ~1,5 lần bảng `05`, với `192` ca thiếu ≥ 3 biomarker). Đồng thời, đối chứng `C5` vừa chỉ ra sự phân hóa rõ rệt giữa `CatBoost` và `TabPFN` khi số biomarker bị thiếu ≥ 2.
-  * **Giả thuyết:** Khi chuyển sang bệnh viện ngoài có dịch chuyển tuổi và tỷ lệ thiếu biomarker nặng hơn, mô hình cây cổ điển (`CatBoost_tuned` native `NaN` và `ET_tuned` `Median + Indicator`) sẽ ít sụt `Macro-F1` ở phân nhóm thiếu nhiều biomarker hơn `TabPFN v3.5`, và một **ensemble lai có nhận thức mức độ thiếu** (`TabPFN + CatBoost`, vốn có 64/435 ca đúng lệch pha ở `C5` và Cohen's $\kappa = 0.76$) sẽ tối ưu đồng thời `Macro-F1`, `MAUC` và an toàn `AD ↔ CN`.
+  * **Cơ sở từ phát hiện trước đó:** EDA cho thấy `06_external_hospital.csv` (`2.175` mẫu, `0 SYNTH_ID` trùng với `01`–`05`) có tuổi trung bình cao hơn rõ rệt (`75.35` so với `73.46` ở `04`/`05`) và tỷ lệ thiếu 5 biến CSF/PET tăng lên **`22.90%–24.60%`** (gấp ~1,5 lần bảng `05`, với `192` ca thiếu ≥ 3 biomarker). Đồng thời, đối chứng `C5` vừa chỉ ra sự phân hóa rõ rệt giữa `CatBoost` và `TabPFN` khi số biomarker bị thiếu ≥ 2.
+  * **Giả thuyết:** Khi chuyển sang bệnh viện ngoài có dịch chuyển tuổi và tỷ lệ thiếu biomarker nặng hơn, mô hình cây cổ điển (`CatBoost_tuned` native `NaN` và `ET_tuned` `Median + Indicator`) sẽ ít sụt `Macro-F1` ở phân nhóm thiếu nhiều biomarker hơn `TabPFN v3.5`, và một **ensemble lai có nhận thức mức độ thiếu** (`TabPFN + CatBoost`, vốn có 64/435 ca dự đoán khác nhau ở `C5`) sẽ tối ưu đồng thời `Macro-F1`, `MAUC` và an toàn `AD ↔ CN`.
   * **Thí nghiệm đề xuất:** Huấn luyện trên toàn bộ dữ liệu nội bộ (`05_multimodal_missing.csv`, $n = 2.175$), đánh giá khóa cứng trên `06_external_hospital.csv` ($n = 2.175$) cho `CatBoost_tuned` (Native `NaN` vs `Median+Indicator`), `ET_tuned` và `TabPFN v3.5` (chạy bổ sung trên Kaggle GPU), giải phẫu sai số theo nhóm tuổi (`AGE`) và số biomarker thiếu (`0, 1, 2, ≥ 3`).
   * **Tiêu chí giữ hay đổi hướng:** Nếu `Macro-F1` trên `06` giảm mạnh ở nhóm tuổi cao hoặc nhóm thiếu nhiều biomarker, tiếp tục ưu tiên tái hiệu chỉnh ngưỡng/trọng số theo phân bố tuổi và cơ chế blend phụ thuộc mức độ thiếu; nếu `Macro-F1` và calibration giữ ổn định tương đương OOF nội bộ, có thể chuyển sang hướng kết hợp dự đoán đa nhiệm (`DX` + hồi quy `MMSE` từ bảng `02`).
   * **Giới hạn kết luận:** Toàn bộ phân tích và mô hình hóa hiện tại thực hiện trên bộ dữ liệu mô phỏng dựa trên ADNI (`ADNI_based_synthetic`); các ngưỡng quyết định và đóng góp tương đối của biomarker cần được hiệu chuẩn lại trên dữ liệu lâm sàng thực trước khi triển khai ngoài thực tế.
