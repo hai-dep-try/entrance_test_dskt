@@ -17,7 +17,7 @@ Dự án phân tích dữ liệu MRI mô phỏng và dự đoán nhãn chẩn đ
 | [`docs/`](docs/README.md) | [docs/README.md](docs/README.md) | Tài liệu tham khảo PDF (ADNI, Schaefer 2018, TADPOLE) |
 | [`src/`](src/README.md) | [src/README.md](src/README.md) | Mã nguồn modular (`configs`, `data`, `models`, `evaluation`, `launch_benchmarks`) |
 | [`analyses/`](analyses/README.md) | [analyses/README.md](analyses/README.md) | Script tạo split `SYNTH_ID`, gộp bảng, kiểm định lỗi & vẽ biểu đồ |
-| [`notebooks/`](notebooks/README.md) | [notebooks/README.md](notebooks/README.md) | Notebook đánh số thứ tự (`01`–`04`), nhánh `kaggle/` (`03a`–`03d`) & `legacy_archive/` |
+| [`notebooks/`](notebooks/README.md) | [notebooks/README.md](notebooks/README.md) | Notebook đánh số thứ tự (`01`–`04`), nhánh `kaggle/` (`03a`–`03e`) & `legacy_archive/` |
 | [`results/`](results/README.md) | [results/README.md](results/README.md) | Toàn bộ output CSV, cache Kaggle GPU & biểu đồ |
 
 ```text
@@ -38,18 +38,28 @@ entrance_test_dskt/
 │   ├── launch_benchmarks/
 │   │   ├── sweeps/                    # part3_benchmark_matrix.csv, part4_ablation_matrix.csv
 │   │   ├── launch_benchmarks.py       # Chạy sweep từ CSV
+│   │   ├── run_part3_classic_prob.py  # Xác suất cổ điển phi tuyến Phần 3 (Spline, Poly2, QDA)
+│   │   ├── run_part3_glm_boosting.py  # GLM + Residual Boosting Phần 3 (XGB/CB/LGB)
+│   │   ├── run_ext06_baselines.py     # Baseline_LR_All27 & Spline_LogReg_All27 (05 -> 06)
+│   │   ├── run_ext06_glm_boosting.py  # Optuna 2 giai đoạn GLM + Residual Boosting (05 -> 06)
+│   │   ├── run_ext06_part3_families.py # Đối chứng 5 họ Phần 3 trên All27 (05 -> 06)
 │   │   └── run_ext06_boosted.py       # Pipeline mở rộng 05 -> 06 (All27 + CatBoost 3-seed + Stacking)
 │   └── run_experiment.py              # CLI chạy 1 thí nghiệm đơn lẻ
 ├── analyses/                          # Script sinh split, tổng hợp bảng, phân tích lỗi & vẽ biểu đồ
 │   ├── generate_splits.py
 │   ├── generate_summary_tables.py
 │   ├── error_analysis_report.py
-│   └── generate_figures.py
+│   ├── generate_figures.py
+│   ├── generate_report_story_charts.py
+│   ├── generate_part3_charts.py
+│   ├── generate_part3_6family_error_chart.py
+│   ├── generate_part3_mci_boxplot.py
+│   └── regenerate_ext06_fig1.py
 ├── notebooks/                         # Notebook đánh số thứ tự rõ ràng
 │   ├── 01_eda_and_missingness.ipynb
 │   ├── 02_part3_local_models.ipynb
 │   ├── 04_part4_ext06_error_and_charts.ipynb
-│   ├── kaggle/                        # 03a..03d chạy trên Kaggle GPU T4x2
+│   ├── kaggle/                        # 03a..03e chạy trên Kaggle GPU T4x2 / TabPFN API
 │   └── legacy_archive/                # Lưu trữ các notebook gốc ban đầu
 └── results/                           # Toàn bộ output CSV, cache Kaggle GPU & biểu đồ
 ```
@@ -86,9 +96,11 @@ pip install -r requirements-gpu.txt
    ```
    Xuất ra `results/splits/synth_id_splits.csv` (`dev_01 = 1.740`, `test_01 = 435`).
 
-2. **Chạy benchmark Phần 3 (`01_mri_summary_dx.csv`, 9 đặc trưng `C1`) gồm `DummyClassifier`, `LR`, `RF`, `ET`, `HGB`, `LightGBM`, `CatBoost`:**
+2. **Chạy benchmark Phần 3 (`01_mri_summary_dx.csv`, 9 đặc trưng `C1`) gồm `DummyClassifier`, `LR`, `RF`, `ET`, `HGB`, `LightGBM`, `CatBoost`, cùng các họ xác suất phi tuyến & `GLM + Residual Boosting`:**
    ```bash
    python -m src.launch_benchmarks.launch_benchmarks --sweep src/launch_benchmarks/sweeps/part3_benchmark_matrix.csv --out results/benchmarks/part3_cpu_summary.csv
+   python -m src.launch_benchmarks.run_part3_classic_prob
+   python -m src.launch_benchmarks.run_part3_glm_boosting
    ```
 
 3. **Chạy ablation Phần 4 trên CPU (`C1` → `C5` + `C2b` cho `CatBoost_tuned` & `ET_tuned`):**
@@ -96,8 +108,11 @@ pip install -r requirements-gpu.txt
    python -m src.launch_benchmarks.launch_benchmarks --sweep src/launch_benchmarks/sweeps/part4_ablation_matrix.csv --out results/benchmarks/part4_ablation_cpu_summary.csv
    ```
 
-4. **Chạy pipeline mở rộng `05 → 06` (`All27` + CatBoost 3-seed + Stacking đa họ mô hình):**
+4. **Chạy pipeline mở rộng `05 → 06` (`Baseline_LR_All27`, `Spline_LogReg_All27`, `GLM + Residual Boosting`, 5 họ Phần 3 trên `All27`, `CatBoost 3-seed + Stacking`):**
    ```bash
+   python -m src.launch_benchmarks.run_ext06_baselines
+   python -m src.launch_benchmarks.run_ext06_glm_boosting
+   python -m src.launch_benchmarks.run_ext06_part3_families
    python -m src.launch_benchmarks.run_ext06_boosted
    ```
 
@@ -106,6 +121,10 @@ pip install -r requirements-gpu.txt
    python analyses/generate_summary_tables.py
    python analyses/error_analysis_report.py
    python analyses/generate_figures.py
+   python analyses/generate_report_story_charts.py
+   python analyses/generate_part3_charts.py
+   python analyses/generate_part3_6family_error_chart.py
+   python analyses/generate_part3_mci_boxplot.py
    ```
 
 6. **Hoặc chạy 1 cấu hình đơn lẻ bất kỳ qua CLI:**
@@ -128,7 +147,7 @@ pip install -r requirements-gpu.txt
 | **03e** | [03e_part4_ext06_tabpfn_thinking_api.ipynb](notebooks/kaggle/03e_part4_ext06_tabpfn_thinking_api.ipynb) | Prior Labs API (`tabpfn-client`) | `TabPFN Thinking` (`effort="max"`, `All27`, 5-fold OOF) `05 → 06` | `tabpfn_thinking_outputs/` |
 | **04** | [04_part4_ext06_error_and_charts.ipynb](notebooks/04_part4_ext06_error_and_charts.ipynb) | CPU | Giải phẫu 929 lỗi `E1–E5` trên bảng `06` | `results/part4_ext06_outputs/` |
 
-> **Lưu ý:** Toàn bộ kết quả CSV xuất ra từ Kaggle GPU ở bước `03a–03d` đã được lưu sẵn trong `results/`, nên người chấm dùng máy CPU vẫn tái tạo đầy đủ bảng tổng hợp và phân tích lỗi mà không cần bật GPU hay nhập `TABPFN_TOKEN` / `HF_TOKEN`.
+> **Lưu ý:** Toàn bộ kết quả CSV xuất ra từ Kaggle GPU và API ở bước `03a–03e` đã được lưu sẵn trong `results/`, nên người chấm dùng máy CPU vẫn tái tạo đầy đủ bảng tổng hợp và phân tích lỗi mà không cần bật GPU hay nhập `TABPFN_TOKEN` / `HF_TOKEN`.
 
 ---
 
@@ -138,7 +157,8 @@ pip install -r requirements-gpu.txt
 |---|---|---|
 | Mục 1 & 2 (EDA, từ điển cột, thiếu `04` vs `05`, nhiễu) | `notebooks/01_eda_and_missingness.ipynb` | Số liệu đối chiếu trong `report.md` |
 | Mục 3.2 (Chia tập `dev_01`/`test_01` theo `SYNTH_ID`) | `analyses/generate_splits.py` | `results/splits/synth_id_splits.csv` |
-| Mục 3.3 (30 mô hình + Majority Baseline trên `01`) | `src/launch_benchmarks/sweeps/part3_benchmark_matrix.csv`, `notebooks/kaggle/03a..03b` | `results/benchmarks/part3_cpu_summary.csv`, `results/tabpfn_test_preds.csv` |
-| Mục 3.4 (Kiểm định Mann-Whitney U lỗi TabPFN) | `analyses/error_analysis_report.py` | Console report + `results/tabpfn_test_preds.csv` |
+| Mục 3.3 (6 họ mô hình / 37 cấu hình, 21 đại diện trên `01`) | `src/launch_benchmarks/sweeps/part3_benchmark_matrix.csv`, `run_part3_classic_prob.py`, `run_part3_glm_boosting.py`, `notebooks/kaggle/03a..03b` | `results/benchmarks/`, `results/tabpfn_test_preds.csv` |
+| Mục 3.4 (Phân tích lỗi 3 tầng trực quan & 4 cặp bệnh nhân) | `analyses/generate_part3_6family_error_chart.py`, `analyses/generate_part3_mci_boxplot.py`, `analyses/error_analysis_report.py` | `results/part3_charts/`, `results/tabpfn_test_preds.csv` |
 | Mục 4.1 (Ablation `C1–C5 + C2b`) | `src/launch_benchmarks/sweeps/part4_ablation_matrix.csv`, `notebooks/kaggle/03c` | `results/part4_catboost_outputs/`, `results/part4_et_outputs/`, `results/part4_tabpfn_outputs/` |
-| Mục 4.3 (Ngoại viện `05 → 06` & Taxonomy `E1–E5`) | `notebooks/04_part4_ext06_error_and_charts.ipynb`, `src/launch_benchmarks/run_ext06_boosted.py` | `results/part4_ext06_outputs/`, `results/part4_charts/` |
+| Mục 4.3 (Ngoại viện `05 → 06` & Taxonomy `E1–E5`) | `notebooks/04_part4_ext06_error_and_charts.ipynb`, `notebooks/kaggle/03d`, `analyses/regenerate_ext06_fig1.py` | `results/part4_ext06_outputs/`, `results/part4_tabpfn_ext06_outputs/`, `results/part4_charts/` |
+| Mục 4.4 (`All27`, `TabPFN v3.5 Thinking Mode` & `GLM + Residual Boosting` trên `05 → 06`) | `notebooks/kaggle/03e_part4_ext06_tabpfn_thinking_api.ipynb`, `run_ext06_baselines.py`, `run_ext06_glm_boosting.py`, `run_ext06_part3_families.py`, `run_ext06_boosted.py` | `results/part4_tabpfn_thinking_outputs/`, `results/part4_ext06_outputs/` |

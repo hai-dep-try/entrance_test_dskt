@@ -150,12 +150,12 @@ Tất cả mô hình sử dụng **9 đặc trưng** (`AGE`, `PTGENDER`, `PTEDUC
 * **Tabular Neural Networks (`ModernNCA_Ens`, `RealMLP_TD`):** `ModernNCA_Ens` đạt **`5-fold CV = 0.5023` (cao nhất toàn bảng trên CV)** và `Test Macro-F1 = 0.5513` (`+0.0638`), bắt đúng `117/194` ca `MCI`.
 * **Tabular Foundation Models (`TabPFN v3.5`, `TabICL v2`, `Causilo 1.5`):** Dẫn đầu toàn bảng với **`TabPFN v3.5 (OOF-Tuned)`** đạt **`Test Macro-F1 = 0.5743`** (`+0.0868`, `MAUC = 0.7350`, `BCA = 0.5689`; lưu ý riêng bước tối ưu ngưỡng `OOF-Tuned` giúp tăng từ `0.5229` lên `0.5743`).
 
-#### Tầng 2 — Đối chứng cấu trúc lỗi giữa các đại diện mạnh nhất
+#### Tầng 2 — Đối chứng cấu trúc lỗi giữa 6 đại diện mô hình
 
-![So sánh phân bố lỗi trên test_01 giữa TabPFN v3.5, GLM+XGB và Spline_LogReg](results/part3_charts/02_part3_error_comparison_3models.png)
+![So sánh phân bố lỗi trên test_01 giữa 6 đại diện mô hình](results/part3_charts/02_part3_error_comparison_6families.png)
 
-* **So sánh tổng lỗi & lỗi nhảy cóc `AD ↔ CN`:** `TabPFN v3.5` sai ít nhất (`181/435 = 41,6%`, `12` ca `AD ↔ CN`), tiếp theo là `GLM+XGB` (`190` lỗi, `16` ca `AD ↔ CN`), `Spline_LogReg` (`192` lỗi, `17` ca `AD ↔ CN`) và mốc cây `ET_tuned` (`201` lỗi).
-* **Chồng lấn lỗi & tính bổ trợ:** Cả 3 mô hình top đầu (`TabPFN v3.5`, `GLM+XGB`, `Spline_LogReg`) **sai giống nhau trên `158` ca** — cho thấy rào cản chính nằm ở dữ liệu MRI đơn thuần chứ không phải do thuật toán yếu. Tuy vậy, `GLM+XGB` sửa được `21` ca sai của `TabPFN v3.5` (nổi bật ở `CN → MCI`: `49` vs `58`), còn `Spline_LogReg` sửa được `13` ca.
+* **So sánh tổng lỗi & lỗi nhảy cóc `AD ↔ CN`:** `TabPFN v3.5` sai ít nhất (`181/435 = 41,6%`, `12` ca `AD ↔ CN`), tiếp theo là `Spline_LogReg` (`191` lỗi, `17` ca), `GLM+XGB` (`194` lỗi, `14` ca), `CatBoost` (`196` lỗi, **`8` ca `AD ↔ CN` — thấp nhất**), `ET_tuned` (`201` lỗi, `17` ca), và kém nhất là `Baseline LR` (`217` lỗi, **`36` ca `AD ↔ CN`**, gấp `3×` `TabPFN v3.5` và `4,5×` `CatBoost`).
+* **Chồng lấn lỗi:** Cả 6 mô hình khác bản chất này **sai giống nhau trên `134` ca** — xác nhận phần lỗi cốt lõi đến từ sự chồng lấn thông tin của dữ liệu MRI đơn thuần thay vì thuật toán. *(Lưu ý: `GLM+XGB` và `Spline_LogReg` trong biểu đồ này được tái tính theo cùng pipeline `synth_id_splits.csv` để lấy đủ từng cặp dự đoán trên `test_01`.)*
 
 #### Tầng 3 — Giải phẫu trực quan nguyên nhân lỗi trên mô hình dẫn đầu (`TabPFN v3.5`)
 
@@ -180,7 +180,7 @@ Tất cả mô hình sử dụng **9 đặc trưng** (`AGE`, `PTGENDER`, `PTEDUC
 | AD->CN vs CN->CN (1.219) | SYN_INT_000214 (AD -> CN) | SYN_INT_001888 (CN -> CN) | Ca AD thậm chí có Hippocampus lớn hơn (0.00467 vs 0.00436); chỉ phân biệt được nhờ MMSE (19.39 vs 29.32), ABETA (659.4 vs 779.7) và PTAU (29.95 vs 20.83). |
 | MCI->CN vs MCI->MCI (1.080) | SYN_INT_001922 (MCI -> CN) | SYN_INT_000784 (MCI -> MCI) | Giống nhau trên 8/9 biến (Hippocampus 0.004371 vs 0.004378), chỉ lệch ở biến số #1 Ventricles_ICV_ratio (0.0198 vs 0.0253) làm nhãn lật sang CN. |
 
-* **Kết luận chuyển sang Phần 4:** Dù các họ mô hình mới cải thiện rất rõ so với `Baseline LR` (`+0.06` đến `+0.09` Test Macro-F1), điểm **5-fold CV** đều hội tụ quanh **`~0.49–0.50`** và `158` ca sai giống nhau trên 9 biến MRI — khẳng định cần bổ sung dữ liệu đa phương thức (`APOE4`, vỏ não, CSF/PET) ở Phần 4.
+* **Kết luận chuyển sang Phần 4:** Dù các họ mô hình mới cải thiện rất rõ so với `Baseline LR` (`+0.06` đến `+0.09` Test Macro-F1), điểm **5-fold CV** đều hội tụ quanh **`~0.49–0.50`** và **cả 6 mô hình đều sai giống nhau trên `134` ca** ở 9 biến MRI — khẳng định cần bổ sung dữ liệu đa phương thức (`APOE4`, vỏ não, CSF/PET) ở Phần 4.
 
 ---
 
@@ -310,6 +310,13 @@ Thực thi đúng đề xuất ở Mục 4.2, toàn bộ **3 họ mô hình (`Ta
 | **`Spline_LogReg_All27`** ([run_ext06_baselines.py](src/launch_benchmarks/run_ext06_baselines.py)) | 5-fold | 0.5932 | 0.5528 | 0.7480 | 0.5454 |
 | **`GLM+LightGBM_Optuna`** | 5-fold | 0.5996 | 0.5525 | 0.7513 | 0.5499 |
 | **`Baseline_LR_All27`** ([part4_ext06_baselines_summary.csv](results/part4_ext06_outputs/part4_ext06_baselines_summary.csv)) | 5-fold | 0.5927 | 0.5437 | 0.7416 | 0.5415 |
+| **`ET_All27`** ([run_ext06_part3_families.py](src/launch_benchmarks/run_ext06_part3_families.py)) | 5-fold | 0.5689 | 0.5419 | 0.7493 | 0.5318 |
+| **`LGBM_All27`** ([part4_ext06_part3_families_summary.csv](results/part4_ext06_outputs/part4_ext06_part3_families_summary.csv)) | 5-fold | 0.5818 | 0.5397 | 0.7430 | 0.5355 |
+| **`MLP_All27`** *(CPU NN)* | 5-fold | 0.5700 | 0.5375 | 0.7436 | 0.5300 |
+| **`QDA_Reg03_All27`** | 5-fold | 0.5766 | 0.5223 | 0.7363 | 0.5166 |
+| **`Poly2_LogReg_All27`** | 5-fold | 0.5467 | 0.5154 | 0.7171 | 0.5130 |
+
+*(Ghi chú: Riêng `ET_All27` ở chế độ `Default` đạt `Ext06 Macro-F1 = 0.5527`, `BCA = 0.5440`, tốt hơn `OOF-Tuned` `0.5419`.)*
 
 * **3 kết luận chính từ thí nghiệm mở rộng:**
 
@@ -317,7 +324,7 @@ Thực thi đúng đề xuất ở Mục 4.2, toàn bộ **3 họ mô hình (`Ta
 
 ![So sánh hiệu năng GLM + Residual Boosting Optuna trên Ext06](results/part4_ext06_outputs/fig_optuna_2_ext06_comparison.png)
 
-  1. **Cải thiện so với `Baseline_LR_All27` (`0.5437`):** Chỉ riêng mở rộng spline mượt (`Spline_LogReg_All27`) đã nâng `Ext06 Macro-F1` lên **`0.5528`** (`+0.0091`, giảm `AD ↔ CN` từ `58` xuống **`39` ca**); **`TabPFN v3.5 Thinking (max)`** đạt **`0.5615`** (`+0.0178`, `MAUC = 0.7611`); blend với `CB_3Seed_All27` đạt đỉnh **`0.5646`** (`+0.0209`, **`MAUC = 0.7621`**).
+  1. **Cải thiện so với `Baseline_LR_All27` (`0.5437`):** Trong các họ Phần 3 thử sang `All27`, **`Poly2_LogReg_All27` (`0.5154`) và `QDA_Reg03_All27` (`0.5223`) tụt mạnh** do bùng nổ số chiều tương tác / nhiễu hiệp phương sai; `MLP_All27` (`0.5375`), `LGBM_All27` (`0.5397`) và `ET_All27` (`0.5419`, `Default: 0.5527`) bám quanh baseline. Ngược lại, **`Spline_LogReg_All27`** nâng `Ext06 Macro-F1` lên **`0.5528`** (`+0.0091`, giảm `AD ↔ CN` từ `58` xuống **`39` ca**); **`TabPFN v3.5 Thinking (max)`** đạt **`0.5615`** (`+0.0178`, `MAUC = 0.7611`); blend với `CB_3Seed_All27` đạt đỉnh **`0.5646`** (`+0.0209`, **`MAUC = 0.7621`**).
   2. **Cải thiện an toàn lâm sàng:** `GLM + Residual Boosting` (`depth = 2–3`, [glm_boosting_best_params.json](results/part4_ext06_outputs/glm_boosting_best_params.json)) khi ghép `TabPFN` hạ lỗi `AD ↔ CN` xuống kỷ lục **`36` ca**.
   3. **Xác nhận trần `~0.56–0.565`:** Mọi hướng mở rộng khi khóa `MMSE` đều hội tụ quanh ngưỡng này (*Bayes error floor* của bảng `06`).
 

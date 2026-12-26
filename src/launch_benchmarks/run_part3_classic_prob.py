@@ -31,7 +31,7 @@ def get_models(seed: int):
         "Spline_LogReg": Pipeline(
             [
                 ("sc", StandardScaler()),
-                ("spl", SplineTransformer(n_knots=4, degree=3)),
+                ("spl", SplineTransformer(n_knots=3, degree=3)),
                 ("clf", LogisticRegression(C=0.5, max_iter=1000, random_state=seed)),
             ]
         ),
@@ -40,7 +40,7 @@ def get_models(seed: int):
                 ("sc", StandardScaler()),
                 ("poly", PolynomialFeatures(degree=2, include_bias=False)),
                 ("sc2", StandardScaler()),
-                ("clf", LogisticRegression(C=0.2, max_iter=1000, random_state=seed)),
+                ("clf", LogisticRegression(C=0.01, max_iter=1000, random_state=seed)),
             ]
         ),
     }

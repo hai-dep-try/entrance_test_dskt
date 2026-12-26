@@ -14,7 +14,7 @@ Thư mục chứa **7 bảng dữ liệu mô phỏng** (2.175 dòng mỗi bảng
 
 - **Lưu ý chia tập:** `01`–`05` dùng chung **100% tập `SYNTH_ID`**, còn `06` có **0 `SYNTH_ID` trùng** với `01`–`05`.
 - Không chỉnh sửa trực tiếp các file trong thư mục này.
-- Thư mục cũng lưu kèm 6 tệp ảnh minh họa `.png` phục vụ trực quan hóa báo cáo (`alzheimer-disease-*.png`, `diagram*.png`).
+- Thư mục cũng lưu kèm **6 tệp ảnh minh họa `.png`**: 2 sơ đồ infographic giải phẫu MRI Alzheimer (`diagram.png` — lát cắt Coronal T1; `diagram 2.png` — 3 mặt cắt Coronal/Axial/Sagittal) và 4 phim chụp MRI gốc (`alzheimer-disease-1.png`, `alzheimer-disease-axial flair.png`, `alzheimer-disease-axial t2.png`, `alzheimer-disease-sagittal sag.png`).
 
 ---
 
