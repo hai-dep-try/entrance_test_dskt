@@ -41,7 +41,7 @@ X_test, y_test = test[feats].copy(), encode_labels(test)[0]
 
 # Align test ordering with saved tabpfn_test_preds.csv by SYNTH_ID
 tp_df = pd.read_csv(RESULTS_DIR / "tabpfn_test_preds.csv").set_index("SYNTH_ID")
-cb_df = pd.read_csv(RESULTS_DIR / "part4_catboost_outputs/catboost_test_preds_C1_MRI_Baseline.csv").set_index("SYNTH_ID")
+mnca_df = pd.read_csv(RESULTS_DIR / "part4_gpu_outputs/modernnca_test_preds_C1_MRI_Baseline.csv").set_index("SYNTH_ID")
 et_df = pd.read_csv(RESULTS_DIR / "part4_et_outputs/et_test_preds_C1_MRI_Baseline.csv").set_index("SYNTH_ID")
 
 ids = tp_df.index.tolist()
@@ -114,15 +114,15 @@ pred_tp = tp_df.loc[ids, "y_pred"].to_numpy()
 f1_tp = f1_score(y_true_str, pred_tp, average="macro")
 pred_et = et_df.loc[ids, "y_pred_default"].to_numpy()
 f1_et = f1_score(y_true_str, pred_et, average="macro")
-pred_cb = cb_df.loc[ids, "y_pred"].to_numpy()
-f1_cb = f1_score(y_true_str, pred_cb, average="macro")
+pred_mnca = mnca_df.loc[ids, "y_pred_tuned"].to_numpy()
+f1_mnca = f1_score(y_true_str, pred_mnca, average="macro")
 
 models = [
     ("TabPFN v3.5\n(TFM)",      pred_tp,     f1_tp,     "#1f77b4"),
     ("GLM+XGB\n(GLM+Boost)",    pred_gx,     f1_gx,     "#d62728"),
     ("Spline_LR\n(Xác suất)",   pred_spline, f1_spline, "#9467bd"),
-    ("ET_tuned\n(ExtraTrees)",  pred_et,     f1_et,     "#ff7f0e"),
-    ("CatBoost\n(GBDT)",        pred_cb,     f1_cb,     "#2ca02c"),
+    ("ModernNCA\n(GPU NN)",     pred_mnca,   f1_mnca,   "#059669"),
+    ("ET_tuned\n(Cây)",         pred_et,     f1_et,     "#ff7f0e"),
     ("Baseline LR\n(Tuyến tính)", pred_lr,   f1_lr,     "#64748b"),
 ]
 
