@@ -6,13 +6,13 @@ import numpy as np
 import pandas as pd
 
 CPU_CSV = Path("results/part4_charts/part4_ablation_6families_summary.csv")
-REALMLP_CSV = Path("results/part4_gpu_outputs/part4_realmlp_ablation_summary.csv")
+MNCA_CSV = Path("results/part4_gpu_outputs/part4_modernnca_ablation_summary.csv")
 OUT_PNG = Path("results/part4_charts/01_part4_6families_ablation_vs_lr.png")
 
 cpu_df = pd.read_csv(CPU_CSV)
-rmlp_df = pd.read_csv(REALMLP_CSV)
+mnca_df = pd.read_csv(MNCA_CSV)
 configs = ["C1", "C2a", "C2b", "C3", "C4", "C5"]
-rmlp_cfg_map = {
+mnca_cfg_map = {
     "C1": "C1_MRI_Baseline",
     "C2a": "C2a_Cortical_30",
     "C2b": "C2b_Cortical_Full",
@@ -36,10 +36,10 @@ def get_cpu(model, metric, variant="OOF-Tuned"):
         out.append(float(sub[metric].iloc[0]))
     return out
 
-def get_rmlp(metric, variant="OOF-Tuned"):
+def get_mnca(metric, variant="OOF-Tuned"):
     out = []
     for c in configs:
-        sub = rmlp_df[(rmlp_df["Config"] == rmlp_cfg_map[c]) & (rmlp_df["Variant"] == variant)]
+        sub = mnca_df[(mnca_df["Config"] == mnca_cfg_map[c]) & (mnca_df["Variant"] == variant)]
         out.append(float(sub[metric].iloc[0]))
     return out
 
@@ -56,7 +56,7 @@ series = [
     ("GLM+XGB (GLM+Boost)",    get_cpu("GLM+XGB", "Macro_F1"),       get_cpu("GLM+XGB", "MAUC"),       "#d62728", "-",  "^", 2.0),
     ("Spline_LogReg",          get_cpu("Spline_LogReg", "Macro_F1"), get_cpu("Spline_LogReg", "MAUC"), "#9467bd", "-",  "D", 1.8),
     ("ET_tuned (Cây)",         et_f1,                                et_mauc,                            "#ff7f0e", "-",  "v", 1.8),
-    ("RealMLP_TD (GPU NN)",    get_rmlp("Macro_F1"),                 get_rmlp("MAUC"),                 "#059669", "-",  "P", 2.1),
+    ("ModernNCA_Ens (GPU NN)", get_mnca("Macro_F1"),                 get_mnca("MAUC"),                 "#059669", "-",  "P", 2.1),
 ]
 
 plt.rcParams.update({
@@ -76,18 +76,18 @@ for name, f1s, maucs, color, ls, marker, lw in series:
     ax2.plot(x, maucs, color=color, linestyle=ls, marker=marker, linewidth=lw, markersize=6.5, label=name)
 
 # Highlight top winners across C2b, C4, C5
-ax1.annotate("GLM+XGB: 0.651\nRealMLP_TD: 0.650\nLR: 0.644", xy=(2, 0.6513), xytext=(1.32, 0.672),
-             fontsize=7.3, fontweight="bold", color="#065f46",
-             arrowprops=dict(arrowstyle="->", color="#065f46", lw=0.9))
+ax1.annotate("GLM+XGB: 0.651\nLR: 0.644", xy=(2, 0.6513), xytext=(1.35, 0.674),
+             fontsize=7.5, fontweight="bold", color="#b91c1c",
+             arrowprops=dict(arrowstyle="->", color="#b91c1c", lw=0.9))
 ax1.annotate("TabPFN: 0.619", xy=(4, 0.6187), xytext=(3.58, 0.657),
              fontsize=7.4, fontweight="bold", color="#1d4ed8",
              arrowprops=dict(arrowstyle="->", color="#1d4ed8", lw=0.9))
-ax1.annotate("RealMLP: 0.621\nLR: 0.620", xy=(5, 0.6210), xytext=(4.45, 0.665),
-             fontsize=7.3, fontweight="bold", color="#059669",
-             arrowprops=dict(arrowstyle="->", color="#059669", lw=0.9))
-ax2.annotate("RealMLP_TD:\n0.834 (Đỉnh)", xy=(2, 0.8338), xytext=(1.35, 0.840),
-             fontsize=7.3, fontweight="bold", color="#059669",
-             arrowprops=dict(arrowstyle="->", color="#059669", lw=0.9))
+ax1.annotate("LR: 0.620", xy=(5, 0.6200), xytext=(4.55, 0.665),
+             fontsize=7.4, fontweight="bold", color="#111827",
+             arrowprops=dict(arrowstyle="->", color="#111827", lw=0.9))
+ax2.annotate("LR: 0.827", xy=(2, 0.8266), xytext=(1.42, 0.842),
+             fontsize=7.4, fontweight="bold", color="#111827",
+             arrowprops=dict(arrowstyle="->", color="#111827", lw=0.9))
 
 ax1.set_xticks(x); ax1.set_xticklabels(cfg_labels, fontsize=8.4)
 ax1.set_ylim(0.38, 0.725)

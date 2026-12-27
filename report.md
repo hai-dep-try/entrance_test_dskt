@@ -193,7 +193,7 @@ Tất cả mô hình sử dụng **9 đặc trưng** (`AGE`, `PTGENDER`, `PTEDUC
   2. **So với mốc đối chứng duy nhất `Baseline LR`, đại diện mạnh nhất của 5 họ mô hình còn lại cải thiện được bao nhiêu** qua từng bộ đặc trưng (`C1` → `C5`), kể cả khi dữ liệu sinh học bị thiếu tự nhiên `13,75%–15,68%` (`05`)?
 * **Thiết kế kiểm soát:**
   * **Yếu tố giữ cố định:** Cùng tập chia phân tầng theo `SYNTH_ID` (`SEED = 42`, `dev = 1.740`, `test = 435`), cùng quy trình 5-fold Stratified CV, cùng bộ tối ưu ngưỡng xác suất `OOF-Tuned` (Nelder-Mead tối đa hóa Macro-F1 trên OOF), và đánh giá thống nhất trên **3 chỉ số (`Macro-F1`, `MAUC`, `BCA`)**.
-  * **Yếu tố thay đổi:** 6 cấu hình đặc trưng đầu vào và **6 họ mô hình** (**`Baseline LR`** làm mốc chuẩn, **`TabPFN v3.5`**, **`GLM+XGB`**, **`Spline_LogReg`**, **`ET_tuned`**, và **`RealMLP_TD`** chạy trên Colab GPU T4; riêng `ModernNCA_Ens` ghi chú thêm dưới bảng và dùng ở Mục 4.4, còn `CatBoost_tuned` giữ bổ sung ở Mục 4.3 để khảo sát xử lý `NaN` tự nhiên trên ngoại viện `06`):
+  * **Yếu tố thay đổi:** 6 cấu hình đặc trưng đầu vào và **6 họ mô hình** (**`Baseline LR`** làm mốc chuẩn, **`TabPFN v3.5`**, **`GLM+XGB`**, **`Spline_LogReg`**, **`ET_tuned`**, và **`ModernNCA_Ens`** chạy trên Colab GPU T4; riêng `CatBoost_tuned` giữ bổ sung ở Mục 4.3 để khảo sát xử lý `NaN` tự nhiên trên ngoại viện `06`):
     * **`C1_MRI_Baseline` (9 biến, bảng `01`):** Nhân khẩu học (`AGE`, `PTGENDER`, `PTEDUCAT`) + 6 tỉ lệ `*_ICV_ratio` — làm mốc đối chứng từ Phần 3.
     * **`C2a_Cortical_30` (33 biến, bảng `03`):** Nhân khẩu học + 30 vùng độ dày vỏ não rút gọn (`Limbic`/`Cont`, **bị mất** 6 tỉ lệ `*_ICV_ratio`).
     * **`C2b_Cortical_Full` (243 biến, bảng `03b`):** Giữ toàn bộ `C1` + 200 vùng độ dày vỏ não Schaefer + 34 đặc trưng tổng hợp/mạng lưới Yeo.
@@ -203,20 +203,18 @@ Tất cả mô hình sử dụng **9 đặc trưng** (`AGE`, `PTGENDER`, `PTEDUC
 
 #### Bảng so sánh 6 họ mô hình qua `C1 → C5` trên `test_01` ($n = 435$, `OOF-Tuned`, đối chứng `Baseline LR`)
 
-| Cấu hình (số biến) | `Baseline LR` *(Mốc)* | `TabPFN v3.5` | `GLM+XGB` | `Spline_LogReg` | `ET_tuned` | `RealMLP_TD` *(GPU)* |
+| Cấu hình (số biến) | `Baseline LR` *(Mốc)* | `TabPFN v3.5` | `GLM+XGB` | `Spline_LogReg` | `ET_tuned` | `ModernNCA_Ens` *(GPU)* |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`C1` — MRI (`9`)** *F1* | 0.5495 *(Def: 0.4875)* | **0.5743** | 0.5457 | 0.5525 | 0.5136 | 0.5239 |
-| **`C2a` — Vỏ não (`33`)** *F1* | 0.4509 | 0.4545 | 0.4330 | 0.4484 | 0.4248 | **0.4851** |
-| **`C2b` — Vỏ não đầy đủ (`243`)** *F1* | 0.6444 *(Def: 0.6489)* | — | **0.6513** | 0.5584 | 0.5471 | 0.6505 |
-| **`C3` — +`APOE4`/`Default` (`15`)** *F1* | **0.5577** | 0.5436 | 0.5414 | 0.5275 | 0.5260 | 0.5217 |
-| **`C4` — Đủ CSF/PET (`20`)** *F1* | 0.6110 | **0.6187** | 0.6151 | 0.6118 | 0.6030 | 0.6014 |
-| **`C5` — Thiếu CSF/PET (`20`)** *F1* | 0.6200 | 0.6088 | 0.6113 | 0.5978 | 0.6046 | **0.6210** |
-| **`C1` — MRI (`9`)** *MAUC / BCA* | 0.7224 / 0.5494 | **0.7351 / 0.5689** | 0.7229 / 0.5481 | 0.7275 / 0.5608 | 0.7137 / 0.5192 | 0.7242 / 0.5237 |
-| **`C2b` — Vỏ não (`243`)** *MAUC / BCA* | 0.8266 / 0.6281 | — | 0.8259 / **0.6477** | 0.7808 / 0.5607 | 0.7521 / 0.5649 | **0.8338** / 0.6431 |
-| **`C4` — Đủ CSF/PET (`20`)** *MAUC / BCA* | 0.8090 / 0.6071 | **0.8185** / 0.6208 | 0.8108 / **0.6264** | 0.8022 / 0.6150 | 0.7942 / 0.6047 | 0.8065 / 0.6043 |
-| **`C5` — Thiếu CSF/PET (`20`)** *MAUC / BCA* | 0.7993 / 0.6119 | **0.8110** / 0.6141 | 0.8027 / 0.6025 | 0.7974 / 0.5880 | 0.7860 / 0.6160 | 0.7932 / **0.6343** |
-
-*(Ghi chú: `ModernNCA_Ens` trên Colab GPU T4 đạt `C1=0.5514`, `C2a=0.4234`, `C2b=0.5341`, `C3=0.4996`, `C4=0.5406`, `C5=0.5654` — [part4_modernnca_ablation_summary.csv](results/part4_gpu_outputs/part4_modernnca_ablation_summary.csv); `RealMLP_TD` lưu tại [part4_realmlp_ablation_summary.csv](results/part4_gpu_outputs/part4_realmlp_ablation_summary.csv); `TabPFN v3.5` chưa chạy cấu hình `C2b` 243 cột do yêu cầu `TABPFN_TOKEN`.)*
+| **`C1` — MRI (`9`)** *F1* | 0.5495 *(Def: 0.4875)* | **0.5743** | 0.5457 | 0.5525 | 0.5136 | 0.5514 |
+| **`C2a` — Vỏ não (`33`)** *F1* | 0.4509 | **0.4545** | 0.4330 | 0.4484 | 0.4248 | 0.4234 |
+| **`C2b` — Vỏ não đầy đủ (`243`)** *F1* | 0.6444 *(Def: 0.6489)* | — | **0.6513** | 0.5584 | 0.5471 | 0.5341 |
+| **`C3` — +`APOE4`/`Default` (`15`)** *F1* | **0.5577** | 0.5436 | 0.5414 | 0.5275 | 0.5260 | 0.4996 |
+| **`C4` — Đủ CSF/PET (`20`)** *F1* | 0.6110 | **0.6187** | 0.6151 | 0.6118 | 0.6030 | 0.5406 |
+| **`C5` — Thiếu CSF/PET (`20`)** *F1* | **0.6200** | 0.6088 | 0.6113 | 0.5978 | 0.6046 | 0.5654 |
+| **`C1` — MRI (`9`)** *MAUC / BCA* | 0.7224 / 0.5494 | **0.7351 / 0.5689** | 0.7229 / 0.5481 | 0.7275 / 0.5608 | 0.7137 / 0.5192 | 0.7138 / 0.5429 |
+| **`C2b` — Vỏ não (`243`)** *MAUC / BCA* | **0.8266** / 0.6281 | — | 0.8259 / **0.6477** | 0.7808 / 0.5607 | 0.7521 / 0.5649 | 0.7431 / 0.5363 |
+| **`C4` — Đủ CSF/PET (`20`)** *MAUC / BCA* | 0.8090 / 0.6071 | **0.8185** / 0.6208 | 0.8108 / **0.6264** | 0.8022 / 0.6150 | 0.7942 / 0.6047 | 0.7701 / 0.5349 |
+| **`C5` — Thiếu CSF/PET (`20`)** *MAUC / BCA* | 0.7993 / 0.6119 | **0.8110** / 0.6141 | 0.8027 / 0.6025 | 0.7974 / 0.5880 | 0.7860 / **0.6160** | 0.7707 / 0.5602 |
 
 #### 4 phát hiện chính rút ra từ đối chứng 6 họ mô hình với `Baseline LR`
 
@@ -224,10 +222,10 @@ Tất cả mô hình sử dụng **9 đặc trưng** (`AGE`, `PTGENDER`, `PTEDUC
 
 ![Ma trận nhầm lẫn của TabPFN v3.5 trên C1, C4 và C5](results/part4_charts/03_tabpfn_confusion_c1_c4_c5.png)
 
-1. **`C2b_Cortical_Full` (243 biến) bứt phá mạnh nhờ đặc trưng vỏ não đầy đủ:** Khi giữ lại `C1` + 200 vùng Schaefer, `GLM+XGB` (**`0.6513`**, `+0.0069` vs LR) và **`RealMLP_TD` GPU (`0.6505`, `+0.0061`, `MAUC = 0.8338` — đỉnh toàn dự án, chỉ `4` ca `AD ↔ CN`)** cùng `Baseline LR` (`0.6444`, Default `0.6489`) vượt xa `ET_tuned` (`0.5471`) tới `+0.10` Macro-F1. Ngược lại, `C2a_Cortical_30` sụt ở mọi họ (`0.42–0.49`; riêng `RealMLP_TD` dẫn đầu **`0.4851`**, `+0.0342` vs LR) do mất 6 tỉ lệ `*_ICV_ratio`.
-2. **Trên MRI ít biến (`C1`), `TabPFN v3.5` dẫn đầu rõ** (`0.5743`, `+0.0248` vs `Baseline LR` `0.5495`), theo sau là `Spline_LogReg` (`0.5525`, `+0.0030`) và `ModernNCA_Ens` (`0.5514`, `+0.0019`); `RealMLP_TD` (`0.5239`) và `ET_tuned` (`0.5136`) đều kém mốc tuyến tính.
-3. **Trên đa phương thức 20 biến (`C4`/`C5`), `Baseline LR` rất cạnh tranh:** Ở `C4`, `TabPFN v3.5` (`0.6187`, `+0.0077` vs LR, `MAUC = 0.8185`, `1` ca `AD ↔ CN`) và `GLM+XGB` (`0.6151`, `+0.0041`) nhỉnh nhẹ hơn `Baseline LR` (`0.6110`). Sang `C5`, **`RealMLP_TD` (`0.6210`, `+0.0010` vs LR, `BCA = 0.6343` — đỉnh toàn bảng)** vượt nhẹ `Baseline LR` (`0.6200`), còn `TabPFN v3.5` dẫn đầu **`MAUC` (`0.8110`)**.
-4. **Bài học thực tiễn:** Ít biến (`C1`) ưu tiên **`TabPFN v3.5`**; nhiều biến vỏ não (`C2b`) hoặc thiếu tự nhiên (`C5`) ưu tiên **`RealMLP_TD` / `GLM+XGB` / `Baseline LR`**; cần kiểm chứng độ bền ngoại viện `06` (Mục 4.3–4.4).
+1. **`C2b_Cortical_Full` (243 biến) bứt phá mạnh nhờ đặc trưng vỏ não đầy đủ:** Khi giữ lại `C1` + 200 vùng Schaefer, `GLM+XGB` (**`0.6513`**, `+0.0069` vs LR) và `Baseline LR` (`0.6444`, Default `0.6489`, **`MAUC = 0.8266`**) vượt xa `ET_tuned` (`0.5471`) và `ModernNCA_Ens` (`0.5341`) tới hơn `+0.10` Macro-F1. Ngược lại, `C2a_Cortical_30` sụt ở cả 6 họ (`0.42–0.45`) do mất 6 tỉ lệ `*_ICV_ratio`.
+2. **Trên MRI ít biến (`C1`), `TabPFN v3.5` dẫn đầu rõ** (`0.5743`, `+0.0248` vs `Baseline LR` `0.5495`), theo sau là `Spline_LogReg` (`0.5525`, `+0.0030`) và **`ModernNCA_Ens` (`0.5514`, `+0.0019`)**; riêng `ET_tuned` (`0.5136`) kém mốc tuyến tính.
+3. **Trên đa phương thức 20 biến (`C4`/`C5`), `Baseline LR` rất cạnh tranh:** Ở `C4`, `TabPFN v3.5` (`0.6187`, `+0.0077` vs LR, `MAUC = 0.8185`, `1` ca `AD ↔ CN`) và `GLM+XGB` (`0.6151`, `+0.0041`) nhỉnh nhẹ hơn `Baseline LR` (`0.6110`). Sang `C5`, **`Baseline LR` (`0.6200`) đứng đầu Macro-F1**, còn `TabPFN v3.5` dẫn đầu **`MAUC` (`0.8110`)**; `ModernNCA_Ens` (`0.5406` ở `C4`, `0.5654` ở `C5`) kém ổn định hơn khi tập đặc trưng có độ lệch/thiếu nhiều chiều.
+4. **Bài học thực tiễn:** Ít biến (`C1`) ưu tiên **`TabPFN v3.5`**; nhiều biến vỏ não (`C2b`) hoặc thiếu tự nhiên (`C5`) ưu tiên **`GLM+XGB` / `Baseline LR`**; cần kiểm chứng độ bền ngoại viện `06` (Mục 4.3–4.4).
 
 ---
 
