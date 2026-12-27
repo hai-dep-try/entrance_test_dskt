@@ -186,14 +186,14 @@ Tất cả mô hình sử dụng **9 đặc trưng** (`AGE`, `PTGENDER`, `PTEDUC
 
 ## 4. Thí nghiệm do bạn đề xuất và hướng nghiên cứu
 
-### 4.1 Thí nghiệm có đối chứng: Ablation đa phương thức & Đối chứng 3 họ mô hình (`TabPFN v3.5`, `CatBoost_tuned`, `ET_tuned`)
+### 4.1 Thí nghiệm có đối chứng: Ablation đa phương thức & Đối chứng 6 họ mô hình với `Baseline LR`
 
 * **Câu hỏi nghiên cứu & Giả thuyết:**
   1. Liệu việc mở rộng từ MRI cấu trúc (`01`) sang độ dày vỏ não rút gọn/đầy đủ (`03`/`03b`), di truyền + mạng lưới mặc định (`APOE4` + `Default`), và dấu ấn sinh học CSF/PET (`04`) có phá vỡ được trần hội tụ `Macro-F1 ~ 0.50–0.57` ở Phần 3 hay không?
-  2. **So với mốc `Baseline LR` (`LR Tuned`), các mô hình tốt nhất của từng họ cải thiện được bao nhiêu** khi chuyển sang đa phương thức đầy đủ (`04`) và khi dữ liệu sinh học bị thiếu tự nhiên `13,75%–15,68%` (`05`) — đặc biệt giữa nhóm cây (`CatBoost_tuned`, `ET_tuned`) và mô hình nền tảng bảng (`TabPFN v3.5`)?
+  2. **So với mốc đối chứng duy nhất `Baseline LR`, đại diện mạnh nhất của 5 họ mô hình còn lại cải thiện được bao nhiêu** qua từng bộ đặc trưng (`C1` → `C5`), kể cả khi dữ liệu sinh học bị thiếu tự nhiên `13,75%–15,68%` (`05`)?
 * **Thiết kế kiểm soát:**
-  * **Yếu tố giữ cố định:** Cùng tập chia phân tầng theo `SYNTH_ID` (`SEED = 42`, `dev = 1.740`, `test = 435`), cùng quy trình 5-fold Stratified CV, cùng bộ tối ưu ngưỡng xác suất `OOF-Tuned` (Nelder-Mead tối đa hóa Macro-F1 trên OOF), và đánh giá thống nhất trên **3 chỉ số (`Macro-F1`, `MAUC`, `BCA`)** (kèm theo dõi số ca nhảy cóc `AD ↔ CN` trong phần nhận xét).
-  * **Yếu tố thay đổi:** 6 cấu hình đặc trưng đầu vào và 3 họ mô hình (**TabPFN v3.5**, **CatBoost_tuned**, **ET_tuned**):
+  * **Yếu tố giữ cố định:** Cùng tập chia phân tầng theo `SYNTH_ID` (`SEED = 42`, `dev = 1.740`, `test = 435`), cùng quy trình 5-fold Stratified CV, cùng bộ tối ưu ngưỡng xác suất `OOF-Tuned` (Nelder-Mead tối đa hóa Macro-F1 trên OOF), và đánh giá thống nhất trên **3 chỉ số (`Macro-F1`, `MAUC`, `BCA`)**.
+  * **Yếu tố thay đổi:** 6 cấu hình đặc trưng đầu vào và **6 họ mô hình** (**`Baseline LR`** làm mốc chuẩn, **`TabPFN v3.5`**, **`GLM+XGB`**, **`Spline_LogReg`**, **`ET_tuned`**, và **`MLP_Local` CPU** thay thế cho mạng GPU `ModernNCA_Ens`; riêng `CatBoost_tuned` được giữ bổ sung ở Mục 4.3 để khảo sát xử lý `NaN` tự nhiên trên ngoại viện `06`):
     * **`C1_MRI_Baseline` (9 biến, bảng `01`):** Nhân khẩu học (`AGE`, `PTGENDER`, `PTEDUCAT`) + 6 tỉ lệ `*_ICV_ratio` — làm mốc đối chứng từ Phần 3.
     * **`C2a_Cortical_30` (33 biến, bảng `03`):** Nhân khẩu học + 30 vùng độ dày vỏ não rút gọn (`Limbic`/`Cont`, **bị mất** 6 tỉ lệ `*_ICV_ratio`).
     * **`C2b_Cortical_Full` (243 biến, bảng `03b`):** Giữ toàn bộ `C1` + 200 vùng độ dày vỏ não Schaefer + 34 đặc trưng tổng hợp/mạng lưới Yeo.
@@ -201,40 +201,33 @@ Tất cả mô hình sử dụng **9 đặc trưng** (`AGE`, `PTGENDER`, `PTEDUC
     * **`C4_Multimodal_Complete` (20 biến, bảng `04`):** `C3` + 5 dấu ấn sinh học CSF/PET **đầy đủ 100%** (`ABETA`, `TAU`, `PTAU`, `AMYLOID_PET`, `FDG`).
     * **`C5_Multimodal_Missing` (20 biến, bảng `05`):** Đúng 20 biến như `C4` nhưng ở phiên bản **có dữ liệu thiếu tự nhiên** (`13,75%–15,68%` ở 5 biomarker CSF/PET).
 
-#### Bảng so sánh kết quả Phần 4 trên `test_01` ($n = 435$, cấu hình `OOF-Tuned`)
+#### Bảng so sánh 6 họ mô hình qua `C1 → C5` trên `test_01` ($n = 435$, `OOF-Tuned`, đối chứng `Baseline LR`)
 
-| Cấu hình đặc trưng | Mô hình | Số đặc trưng | Test Macro-F1 | Test MAUC | Test BCA |
-| :--- | :--- | :---: | :---: | :---: | :---: |
-| **`C1_MRI_Baseline`** (`01`) | **TabPFN v3.5** | 9 | **0.5743** | **0.7351** | **0.5689** |
-| | CatBoost_tuned | 9 | 0.5106 | 0.7163 | 0.4978 |
-| | ET_tuned *(Default: 0.5169)* | 9 | 0.5136 | 0.7137 | 0.5192 |
-| **`C2a_Cortical_30`** (`03`) | TabPFN v3.5 | 33 | 0.4545 | **0.6605** | 0.4508 |
-| | **CatBoost_tuned** | 33 | **0.4581** | 0.6426 | **0.4573** |
-| | ET_tuned *(Default: 0.4437)* | 33 | 0.4248 | 0.6381 | 0.4241 |
-| **`C2b_Cortical_Full`** (`03b`) | **CatBoost_tuned** | 243 | **0.5539** | **0.7672** | 0.5637 |
-| | ET_tuned *(Default: 0.5151)* | 243 | 0.5471 | 0.7521 | **0.5649** |
-| **`C3_MRI_APOE_Default`** (`04` rút gọn) | **TabPFN v3.5** | 15 | **0.5436** | **0.7625** | **0.5647** |
-| | CatBoost_tuned | 15 | 0.5303 | 0.7415 | 0.5354 |
-| | ET_tuned *(Default: 0.5369)* | 15 | 0.5260 | 0.7429 | 0.5279 |
-| **`C4_Multimodal_Complete`** (`04`) | **TabPFN v3.5** | 20 | **0.6187** | **0.8185** | **0.6208** |
-| | ET_tuned | 20 | 0.6030 | 0.7942 | 0.6047 |
-| | CatBoost_tuned | 20 | 0.5915 | 0.7956 | 0.5926 |
-| **`C5_Multimodal_Missing`** (`05`) | TabPFN v3.5 | 20 | 0.6088 | **0.8110** | 0.6141 |
-| | **CatBoost_tuned** | 20 | **0.6159** | 0.7856 | **0.6263** |
-| | ET_tuned *(Default: 0.6086)* | 20 | 0.6046 | 0.7860 | 0.6160 |
+| Cấu hình (số biến) | `Baseline LR` *(Mốc)* | `TabPFN v3.5` | `GLM+XGB` | `Spline_LogReg` | `ET_tuned` | `MLP_Local` *(CPU)* |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`C1` — MRI (`9`)** *F1* | 0.5495 *(Def: 0.4875)* | **0.5743** | 0.5457 | 0.5525 | 0.5136 | 0.4375 |
+| **`C2a` — Vỏ não (`33`)** *F1* | 0.4509 | **0.4545** | 0.4330 | 0.4484 | 0.4248 | 0.3738 |
+| **`C2b` — Vỏ não đầy đủ (`243`)** *F1* | 0.6444 *(Def: 0.6489)* | — | **0.6513** | 0.5584 | 0.5471 | 0.5782 |
+| **`C3` — +`APOE4`/`Default` (`15`)** *F1* | **0.5577** | 0.5436 | 0.5414 | 0.5275 | 0.5260 | 0.5423 |
+| **`C4` — Đủ CSF/PET (`20`)** *F1* | 0.6110 | **0.6187** | 0.6151 | 0.6118 | 0.6030 | 0.5869 |
+| **`C5` — Thiếu CSF/PET (`20`)** *F1* | **0.6200** | 0.6088 | 0.6113 | 0.5978 | 0.6046 | 0.5968 |
+| **`C1` — MRI (`9`)** *MAUC / BCA* | 0.7224 / 0.5494 | **0.7351 / 0.5689** | 0.7229 / 0.5481 | 0.7275 / 0.5608 | 0.7137 / 0.5192 | 0.6712 / 0.4574 |
+| **`C2b` — Vỏ não (`243`)** *MAUC / BCA* | **0.8266** / 0.6281 | — | 0.8259 / **0.6477** | 0.7808 / 0.5607 | 0.7521 / 0.5649 | 0.7799 / 0.5766 |
+| **`C4` — Đủ CSF/PET (`20`)** *MAUC / BCA* | 0.8090 / 0.6071 | **0.8185** / 0.6208 | 0.8108 / **0.6264** | 0.8022 / 0.6150 | 0.7942 / 0.6047 | 0.7821 / 0.5821 |
+| **`C5` — Thiếu CSF/PET (`20`)** *MAUC / BCA* | 0.7993 / 0.6119 | **0.8110** / 0.6141 | 0.8027 / 0.6025 | 0.7974 / 0.5880 | 0.7860 / **0.6160** | 0.7812 / 0.5971 |
 
-*(Ghi chú: TabPFN v3.5 chưa chạy cấu hình `C2b` 243 cột trên Kaggle; số liệu `C1` của TabPFN v3.5 lấy từ [tabpfn_test_preds.csv](results/tabpfn_test_preds.csv).)*
+*(Ghi chú: Dữ liệu gốc đầy đủ cả `Default` & `OOF-Tuned` lưu tại [part4_ablation_6families_summary.csv](results/part4_charts/part4_ablation_6families_summary.csv) từ script [run_part4_ablation_all6.py](src/launch_benchmarks/run_part4_ablation_all6.py); `TabPFN v3.5` chưa chạy cấu hình `C2b` 243 cột trên Kaggle.)*
 
-#### 4 phát hiện chính rút ra từ đối chứng Phần 4
+#### 4 phát hiện chính rút ra từ đối chứng 6 họ mô hình với `Baseline LR`
 
-![Ablation đa phương thức C1 → C5 giữa TabPFN v3.5 và CatBoost](results/part4_charts/01_tabpfn_vs_catboost_ablation.png)
+![Ablation đa phương thức C1 → C5 giữa 6 họ mô hình và Baseline LR](results/part4_charts/01_part4_6families_ablation_vs_lr.png)
 
 ![Ma trận nhầm lẫn của TabPFN v3.5 trên C1, C4 và C5](results/part4_charts/03_tabpfn_confusion_c1_c4_c5.png)
 
-1. **`C2a_Cortical_30` sụt giảm** do thay mất 6 tỉ lệ `*_ICV_ratio` của `C1`; khi giữ lại cả `C1` + 200 vùng ở `C2b_Cortical_Full`, `CatBoost` (`0.5539`) và `ET_tuned` (`0.5471`) bật tăng vượt `C1`.
-2. **CSF/PET (`C4`) phá trần Phần 3:** `TabPFN v3.5` đạt đỉnh **`0.6187`** (`MAUC = 0.8185`, chỉ `1` ca `AD ↔ CN`), `ET_tuned` đạt `0.6030`, `CatBoost_tuned` đạt `0.5915`.
-3. **Bền vững trước dữ liệu thiếu (`C4 → C5`):** Khi thiếu **≥ 2 biomarker** (`n=65`), `TabPFN` giảm `-0.1007` (`0.6993 → 0.5986`), trong khi `CatBoost` giữ vững `0.6456` và `ET_tuned` giữ `0.6046` nhờ `missingindicator_*`.
-4. **Đánh đổi TFM vs cây:** `TabPFN v3.5` dẫn đầu `MAUC`/`BCA` ở `C4` và an toàn `AD ↔ CN` (`1–2` ca); `CatBoost`/`ET` chạy nhanh CPU và cạnh tranh tốt về `Macro-F1` ở `C5`.
+1. **`C2a_Cortical_30` sụt giảm ở cả 6 họ** (`0.37–0.45`) do thay mất 6 tỉ lệ `*_ICV_ratio` của `C1`; ngược lại khi giữ lại cả `C1` + 200 vùng ở **`C2b_Cortical_Full` (243 biến)**, **`Baseline LR` (`0.6444`, Default `0.6489`) và `GLM+XGB` (`0.6513`, `BCA = 0.6477`) bứt phá vượt xa `ET_tuned` (`0.5471`) tới `+0.10` Macro-F1** vì mô hình tuyến tính gom tín hiệu yếu từ 200 vùng não tốt hơn cây.
+2. **Trên MRI ít biến (`C1`), `TabPFN v3.5` dẫn đầu rõ** (`0.5743`, `+0.0248` so với `Baseline LR` `OOF-Tuned` `0.5495`); các họ cây (`ET_tuned`: `0.5136`) và mạng CPU nhỏ (`MLP_Local`: `0.4375`) đều thua mốc tuyến tính.
+3. **Trên đa phương thức 20 biến (`C4` đủ & `C5` thiếu CSF/PET), `Baseline LR` tỏ ra cực kỳ cạnh tranh:** Ở `C4`, `TabPFN v3.5` (`0.6187`, `MAUC = 0.8185`, chỉ `1` ca `AD ↔ CN`) và `GLM+XGB` (`0.6151`, `BCA = 0.6264`) chỉ nhỉnh nhẹ hơn `Baseline LR` (`0.6110`). Sang `C5`, **`Baseline LR` (`0.6200`) thậm chí nhỉnh hơn về `Macro-F1`**, trong khi `TabPFN v3.5` vẫn dẫn đầu về **`MAUC` (`0.8110`)**.
+4. **Bài học thực tiễn:** Không có 1 mô hình thắng mọi nơi — ít biến (`C1`) thì **`TabPFN v3.5`**, nhiều biến vỏ não (`C2b`) thì **`Baseline LR` / `GLM+XGB`**, còn ở `C4`/`C5` cần kiểm chứng thêm độ bền trên ngoại viện `06` (Mục 4.3–4.4, nơi ta bổ sung thêm `CatBoost_tuned` để khảo sát xử lý `NaN` tự nhiên).
 
 ---
 
