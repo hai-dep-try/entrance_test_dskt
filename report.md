@@ -240,9 +240,9 @@ Tất cả mô hình sử dụng **9 đặc trưng** (`AGE`, `PTGENDER`, `PTEDUC
 
 ---
 
-### 4.3 Kiểm chứng ngoại viện trên `06_external_hospital.csv` & Giải phẫu sai số (`E1–E5`)
+### 4.3 Kiểm chứng ngoại viện trên `06_external_hospital.csv` & Phân tích lỗi 6 họ mô hình
 
-Thực thi trực tiếp hướng kiểm chứng ngoại viện trên `06_external_hospital.csv` ($n = 2.175$, `0 SYNTH_ID` trùng, căn chỉnh trung bình `AGE` không giám sát), toàn bộ **6 họ mô hình** được huấn luyện trên `05_multimodal_missing.csv` ($n = 2.175$) và đánh giá khóa cứng trên bộ 27 đặc trưng chung (**`All27`** = 20 biến `C5` + 7 thể tích thô/`ICV`) đối chứng với **`Baseline_LR_All27` (`0.5437`)**, bao gồm cả **`TabPFN v3.5 Thinking Mode`** (`effort="max"`, [03e_part4_ext06_tabpfn_thinking_api.ipynb](notebooks/kaggle/03e_part4_ext06_tabpfn_thinking_api.ipynb)) và tầng **GLM + Residual Boosting** ([run_ext06_glm_boosting.py](src/launch_benchmarks/run_ext06_glm_boosting.py)). Song song đó, phần phân tích độ nhạy dữ liệu thiếu (`C4` vs `C5` so với `Baseline_LR_C5 = 0.5430`) và giải phẫu 929 lỗi (`E1–E5`, [04_part4_ext06_error_and_charts.ipynb](notebooks/04_part4_ext06_error_and_charts.ipynb)) giúp làm rõ nguồn gốc sai số khi chuyển sang bệnh viện ngoài.
+Thực thi trực tiếp hướng kiểm chứng ngoại viện trên `06_external_hospital.csv` ($n = 2.175$, `0 SYNTH_ID` trùng, căn chỉnh trung bình `AGE` không giám sát), toàn bộ **6 họ mô hình** được huấn luyện trên `05_multimodal_missing.csv` ($n = 2.175$) và đánh giá khóa cứng trên bộ 27 đặc trưng chung (**`All27`** = 20 biến `C5` + 7 thể tích thô/`ICV`) đối chứng với **`Baseline_LR_All27` (`0.5437`)**, bao gồm cả **`TabPFN v3.5 Thinking Mode`** (`effort="max"`, [03e_part4_ext06_tabpfn_thinking_api.ipynb](notebooks/kaggle/03e_part4_ext06_tabpfn_thinking_api.ipynb)) và tầng **GLM + Residual Boosting** ([run_ext06_glm_boosting.py](src/launch_benchmarks/run_ext06_glm_boosting.py)). Phần dưới đây đồng thời đối chiếu chi tiết cấu trúc lỗi của cả **6 họ mô hình** theo dạng nhầm lẫn và mức độ thiếu biomarker CSF/PET.
 
 #### Bảng tổng hợp kiểm chứng ngoại viện `All27` trên `06_external_hospital.csv` ($n = 2.175$, `OOF-Tuned`)
 
@@ -271,25 +271,25 @@ Thực thi trực tiếp hướng kiểm chứng ngoại viện trên `06_extern
 
 ![Tổng quan TabPFN v3.5 Thinking Mode (All27, effort=max)](results/part4_tabpfn_thinking_outputs/fig_tabpfn_thinking_overview.png)
 
-#### Độ nhạy dữ liệu thiếu (`C4` vs `C5`) & Giải phẫu 929 lỗi (`E1–E5`)
+#### Đối chứng cấu trúc lỗi & độ nhạy dữ liệu thiếu giữa 6 họ mô hình trên `06` (`All27`)
 
-Trên bộ 20 biến `C5` (so với mốc `Baseline_LR_C5 = 0.5430`, `MAUC = 0.7328`, `61` ca `AD ↔ CN`, xem [run_ext06_lr_c5.py](src/launch_benchmarks/run_ext06_lr_c5.py)), huấn luyện trên bảng sạch `04` khiến `CatBoost_C4_Native` sụp xuống `0.4939` (`-0.0491` vs LR, `110` ca `AD ↔ CN`) do lệ thuộc `AMYLOID_PET`, trong khi `TabPFN_C4_Native` giữ vững `0.5555` (`49` ca `AD ↔ CN`) và `Blend_TabPFN_C5` đạt `0.5585` (`+0.0155` vs LR, `44` ca `AD ↔ CN`, xem [03d_part4_ext06_tabpfn_gpu.ipynb](notebooks/kaggle/03d_part4_ext06_tabpfn_gpu.ipynb)). Bảng dưới phân loại toàn bộ 929 lỗi của `CatBoost_C5_MedianInd` (`0.5471`) và đối chiếu khả năng cứu lỗi của `ET_C5_MedianInd` (`0.5366`) và `Blend_TabPFN_C5` (`0.5585`):
+Để giữ cùng một khung phân tích nhất quán với Phần 3.4 Tầng 2, bảng và biểu đồ dưới đây đối chiếu trực tiếp lỗi của **cả 6 đại diện họ mô hình** trên toàn bộ $n = 2.175$ mẫu ngoại viện `06` (theo từng cặp nhầm lẫn và theo số biomarker CSF/PET bị thiếu, bao gồm nhóm thiếu `AMYLOID_PET`, $n = 514$; dữ liệu gốc lưu tại [part4_ext06_6families_error_summary.csv](results/part4_charts/part4_ext06_6families_error_summary.csv) từ script [generate_part4_ext06_6family_error_chart.py](analyses/generate_part4_ext06_6family_error_chart.py)):
 
-| Nhóm lỗi của `CatBoost_C5_MedianInd` | Số ca (`%` / 929) | `ET_C5_MedianInd` sửa được | `Blend_TabPFN_C5` sửa được | Ý nghĩa chẩn đoán |
-| :--- | :---: | :---: | :---: | :--- |
-| **`E1_Threshold_Flip`** *(ngưỡng `OOF-Tuned` lật sai)* | 72 (`7.8%`) | 21 (`29.2%`) | **23 (`31.9%`)** *(Native/Iter: 26)* | 64/72 ca là `AD` bị `OOF-Tuned` của CatBoost ép nhầm sang `MCI` (`MMSE` trung vị `18.93`). Riêng `Blend_TabPFN_C5` có `0` ca bị phá `AD → MCI`. |
-| **`E2_HighConf_BioCog_Discordance`** *(`max_prob ≥ 0.65`)* | 209 (`22.5%`) | 9 (`4.3%`) | **12 (`5.7%`)** | Giới hạn thông tin bất khả kháng khi sinh học (MRI/CSF/PET) bất đồng với nhận thức (`MMSE`) nhưng `MMSE` bị khóa. |
-| **`E3_Missing_Key_Biomarker`** *(thiếu biomarker / `PET`)* | 282 (`30.4%`) | 46 (`16.3%`) | **57 (`20.2%`)** *(Native: 62)* | Thiếu `AMYLOID_PET` (`n=514`) đẩy lỗi CatBoost lên `45.72%`, trong khi `Blend_TabPFN_C5` chỉ ở mức `43.39%` (`Macro-F1 = 0.5337`). |
-| **`E4_Borderline_Ambiguity`** *(`margin_raw < 0.15`)* | 173 (`18.6%`) | 32 (`18.5%`) | **33 (`19.1%`)** | Vùng xám ranh giới `CN ↔ MCI` hoặc `MCI ↔ AD`; có thể lọc qua cơ chế triage theo ngưỡng độ tin cậy. |
-| **`E5_Model_Variance_Other`** | 193 (`20.8%`) | 23 (`11.9%`) | **28 (`14.5%`)** | Phương sai mô hình đơn lẻ; có thể giảm bằng ensemble đa họ (`TabPFN + CatBoost + ET`, tương quan đúng/sai `CB` vs `TabPFN` = `0.7344`). |
-| **Tổng cộng** | **929 (`42.71%`)** | **131 (`14.1%`)** | **153 (`16.5%`)** | `Blend_TabPFN_C5` đạt tổng lỗi `905/2.175` (`41.61%`), lãi ròng **`+24` ca đúng** so với CatBoost (`153` cứu vs `129` sai lại). |
+| Họ mô hình (`All27`, `OOF-Tuned`) | Tổng lỗi (`%`) | `AD ↔ CN` | `MCI → CN` / `CN → MCI` | `AD → MCI` / `MCI → AD` | Đủ 5 | Thiếu `≥ 3` | Thiếu PET |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`ModernNCA_Ens`** *(GPU NN)* | 900 (`41,4%`) | 44 | 236 / 286 | 192 / 142 | **38,4%** | 37,5% | 45,3% |
+| **`TabPFN v3.5`** *(Thinking)* | 902 (`41,5%`) | 40 | 263 / 280 | 197 / 122 | 39,0% | 37,5% | 44,4% |
+| **`GLM+XGB`** *(Optuna)* | 913 (`42,0%`) | 48 | 287 / 255 | 191 / 132 | 40,9% | **34,9%** | **43,2%** |
+| **`Spline_LR`** *(Xác suất)* | 932 (`42,9%`) | **39** | 231 / 324 | 189 / 149 | 40,2% | 38,0% | 48,4% |
+| **`ET_All27`** *(Cây)* | **888 (`40,8%`)** | 43 | 295 / 244 | 241 / 65 | **38,4%** | 35,9% | **43,2%** |
+| **`Baseline LR`** *(Mốc chuẩn)* | 948 (`43,6%`) | 58 | 274 / 270 | 184 / 162 | 40,9% | 40,6% | 47,7% |
 
-![So sánh phân loại 929 lỗi E1–E5 giữa CatBoost, ET và TabPFN](results/part4_ext06_outputs/fig_3m_1_error_taxonomy_comparison.png)
+![Đối chứng cấu trúc lỗi giữa 6 họ mô hình trên External Hospital 06](results/part4_charts/03_part4_ext06_6family_error_comparison.png)
 
 * **3 kết luận hợp nhất cho kiểm chứng ngoại viện `06`:**
-  1. **Đối chứng 6 họ mô hình với `Baseline_LR_All27` (`0.5437`):** **`ModernNCA_Ens_All27` (GPU) dẫn đầu mọi mô hình đơn** với **`0.5636`** (`+0.0199` vs LR, `MAUC = 0.7523`, `BCA = 0.5568`, `44` ca `AD ↔ CN`), vượt nhẹ cả `TabPFN v3.5 Thinking (max)` (`0.5615`, `+0.0178`, `MAUC = 0.7611`). Theo sau là `GLM+XGBoost_Optuna` (`0.5571`, `+0.0134`), `Spline_LogReg_All27` (`0.5528`, `+0.0091`) và `RealMLP_TD_All27` (`0.5490`, `+0.0053`); blend đạt đỉnh **`0.5646`** (`+0.0209`, **`MAUC = 0.7621`**). Ngược lại, `ET_All27` (`-0.0018`), `LGBM_All27` (`-0.0040`), `QDA_Reg03_All27` (`-0.0214`) và `Poly2_LogReg_All27` (`-0.0283`) tụt dưới mốc LR.
-  2. **An toàn lâm sàng & xử lý thiếu dữ liệu:** `GLM + Residual Boosting` (`depth = 2–3`, [glm_boosting_best_params.json](results/part4_ext06_outputs/glm_boosting_best_params.json)) khi ghép `TabPFN` hạ lỗi `AD ↔ CN` xuống kỷ lục **`36` ca**; trên phân nhóm thiếu `AMYLOID_PET` (`E3`, `n = 514`), `TabPFN` giữ lỗi thấp hơn cây cổ điển (`43.39%` so với `45.72%` ở `CatBoost`, lãi ròng `+24` ca đúng).
-  3. **Xác nhận trần `~0.56–0.565` khi khóa `MMSE`:** Nhóm bất đồng sinh học với nhận thức `E2` (`209` ca, `22.5%`) gần như không cứu được (`4.3%–5.7%`), lý giải vì sao mọi hướng mở rộng đều hội tụ quanh ngưỡng *Bayes error floor* của bảng `06`.
+  1. **Đối chứng 6 họ mô hình với `Baseline_LR_All27` (`0.5437`):** **`ModernNCA_Ens_All27` (GPU) dẫn đầu mọi mô hình đơn** với **`0.5636`** (`+0.0199` vs LR, `MAUC = 0.7523`, `BCA = 0.5568`, `44` ca `AD ↔ CN`), vượt nhẹ cả `TabPFN v3.5 Thinking (max)` (`0.5615`, `+0.0178`, `MAUC = 0.7611`). Theo sau là `GLM+XGBoost_Optuna` (`0.5571`, `+0.0134`), `Spline_LogReg_All27` (`0.5528`, `+0.0091`) và `RealMLP_TD_All27` (`0.5490`, `+0.0053`); blend đạt đỉnh **`0.5646`** (`+0.0209`, **`MAUC = 0.7621`**). Đáng chú ý, `ET_All27` có ít tổng lỗi nhất (`888` ca, `40,8%`) nhưng `Macro-F1` lại thấp hơn (`0.5419`, `-0.0018` vs LR) do bỏ sót lớp hiếm `AD` (`241` ca `AD → MCI`).
+  2. **An toàn lâm sàng & độ nhạy thiếu biomarker:** So với `Baseline LR` (`58` ca `AD ↔ CN`), `Spline_LR` (`39` ca) và `TabPFN v3.5 Thinking` (`40` ca) giảm khoảng `31%–33%` lỗi nhảy cóc; riêng blend `GLM + Residual Boosting` ([glm_boosting_best_params.json](results/part4_ext06_outputs/glm_boosting_best_params.json)) ghép `TabPFN` hạ xuống kỷ lục **`36` ca**. Trên phân nhóm thiếu `AMYLOID_PET` (`n = 514`), mô hình tuyến tính/spline bị tổn thương mạnh nhất (`Spline_LR`: `48,4%`, `Baseline LR`: `47,7%`), còn `GLM+XGB` (`43,2%`), `ET_All27` (`43,2%`) và `TabPFN v3.5 Thinking` (`44,4%`) giữ độ bền tốt hơn `4–5` điểm phần trăm.
+  3. **Xác nhận trần `~0.56–0.565` khi khóa `MMSE`:** Cả 6 họ mô hình khác bản chất này **sai giống nhau trên `581/2.175` ca (`26,71%`)**, cho thấy phần lỗi cốt lõi đến từ giới hạn thông tin sinh học khi khóa điểm nhận thức `MMSE` (*Bayes error floor* của bảng `06`).
 
 ---
 
