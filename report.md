@@ -274,7 +274,7 @@ Thực thi trực tiếp hướng kiểm chứng ngoại viện trên `06_extern
 
 ![Đối chứng 6 họ mô hình trên External Hospital 06 (All27) vs Baseline LR](results/part4_charts/02_part4_ext06_all27_vs_lr.png)
 
-![Tổng quan TabPFN v3.5 Thinking Mode (All27, effort=max)](results/part4_tabpfn_thinking_outputs/fig_tabpfn_thinking_overview.png)
+![Ma trận nhầm lẫn của cả 6 họ mô hình trên External Hospital 06 (All27, OOF-Tuned)](results/part4_charts/04_part4_ext06_6family_confusion_matrices.png)
 
 #### Đối chứng cấu trúc lỗi & độ nhạy dữ liệu thiếu giữa 6 họ mô hình trên `06` (`All27`)
 
@@ -294,7 +294,19 @@ Thực thi trực tiếp hướng kiểm chứng ngoại viện trên `06_extern
 * **3 kết luận hợp nhất cho kiểm chứng ngoại viện `06`:**
   1. **Đối chứng 6 họ mô hình với `Baseline_LR_All27` (`0.5437`):** **`ModernNCA_Ens_All27` (GPU) dẫn đầu mọi mô hình đơn** với **`0.5636`** (`+0.0199` vs LR, `MAUC = 0.7523`, `BCA = 0.5568`, `44` ca `AD ↔ CN`), vượt nhẹ cả `TabPFN v3.5 Thinking (max)` (`0.5615`, `+0.0178`, `MAUC = 0.7611`). Theo sau là `GLM+XGBoost_Optuna` (`0.5571`, `+0.0134`), `Spline_LogReg_All27` (`0.5528`, `+0.0091`) và `RealMLP_TD_All27` (`0.5490`, `+0.0053`); blend đạt đỉnh **`0.5646`** (`+0.0209`, **`MAUC = 0.7621`**). Đáng chú ý, `ET_All27` có ít tổng lỗi nhất (`888` ca, `40,8%`) nhưng `Macro-F1` lại thấp hơn (`0.5419`, `-0.0018` vs LR) do bỏ sót lớp hiếm `AD` (`241` ca `AD → MCI`).
   2. **An toàn lâm sàng & độ nhạy thiếu biomarker:** So với `Baseline LR` (`58` ca `AD ↔ CN`), `Spline_LR` (`39` ca) và `TabPFN v3.5 Thinking` (`40` ca) giảm khoảng `31%–33%` lỗi nhảy cóc; riêng blend `GLM + Residual Boosting` ([glm_boosting_best_params.json](results/part4_ext06_outputs/glm_boosting_best_params.json)) ghép `TabPFN` hạ xuống kỷ lục **`36` ca**. Trên phân nhóm thiếu `AMYLOID_PET` (`n = 514`), mô hình tuyến tính/spline bị tổn thương mạnh nhất (`Spline_LR`: `48,4%`, `Baseline LR`: `47,7%`), còn `GLM+XGB` (`43,2%`), `ET_All27` (`43,2%`) và `TabPFN v3.5 Thinking` (`44,4%`) giữ độ bền tốt hơn `4–5` điểm phần trăm.
-  3. **Xác nhận trần `~0.56–0.565` khi khóa `MMSE`:** Cả 6 họ mô hình khác bản chất này **sai giống nhau trên `581/2.175` ca (`26,71%`)**, cho thấy phần lỗi cốt lõi đến từ giới hạn thông tin sinh học khi khóa điểm nhận thức `MMSE` (*Bayes error floor* của bảng `06`).
+  3. **Xác nhận trần `~0.56–0.565` khi khóa `MMSE`:** Cả 6 họ mô hình khác bản chất này **sai giống nhau trên `581/2.175` ca (`26,71%`)**, trong đó **`517` ca** cả 6/6 mô hình đều đồng thuận chọn đúng cùng một nhãn sai. Điều này cho thấy phần lỗi cốt lõi đến từ sự bất đồng giữa sinh học (MRI/CSF/PET) với điểm nhận thức `MMSE` bị khóa (*Bayes error floor* của bảng `06`).
+
+#### 5 ca bệnh đặc trưng cả 6/6 họ mô hình đều đoán sai giống nhau trên `06`
+
+*(Nguồn: [part4_ext06_5_shared_error_cases.csv](results/part4_charts/part4_ext06_5_shared_error_cases.csv); giá trị `MMSE` chỉ dùng đối chiếu hậu kiểm, bị khóa khỏi đầu vào mô hình.)*
+
+| ID (Thật → 6/6 đoán) | P(sai) TB | Tuổi | Hippo/ICV | Vent/ICV | ABETA / TAU | PET | MMSE (ẩn) & Lý do sai |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| `SYN_EXT_001312` (`AD → CN`) | 0.841 | 75.1 | 0.00493 | 0.03088 | 1000.6 / 140.9 | 1.323 | **18.14** (`AD`): biomarker giống `CN` (`ABETA` cao, `TAU` thấp). |
+| `SYN_EXT_001045` (`CN → AD`) | 0.721 | 78.5 | 0.00421 | 0.03525 | 612.1 / 247.5 | 1.607 | **27.97** (`CN`): não teo và `PET` cao giống hệt `AD`. |
+| `SYN_EXT_000734` (`AD → MCI`) | 0.633 | 72.3 | 0.00464 | 0.02474 | 799.4 / 249.6 | 1.408 | **19.52** (`AD`): toàn bộ MRI/CSF/PET nằm vùng `CN–MCI`. |
+| `SYN_EXT_001356` (`MCI → CN`) | 0.898 | 74.0 | 0.00509 | 0.01975 | `NaN` / 332.5 | 1.388 | **25.11** (`MCI`): thiếu 2 bio (`ABETA`), MRI rất đẹp. |
+| `SYN_EXT_001490` (`MCI → AD`) | 0.803 | 76.1 | 0.00374 | 0.03342 | 267.4 / 305.9 | `NaN` | **24.06** (`MCI`): thiếu `PET`, MRI và CSF giống `AD` nặng. |
 
 ---
 
