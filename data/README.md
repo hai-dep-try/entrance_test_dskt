@@ -134,9 +134,8 @@ Chỉ xuất hiện ở các bảng **`04`**, **`05`** và **`06`**. Đây là n
 
 ### 2.2 Ánh xạ bộ đặc trưng trong mã nguồn (`src/configs/dataset_configs.py`)
 
-- `C1` (**9 cột**): `AGE`, `PTGENDER`, `PTEDUCAT` + 6 cột `*_ICV_ratio`.
-- `C2a` (**16 cột** trên `01`): Toàn bộ đặc trưng bảng `01` (gồm `C1` + 7 cột thể tích gốc `RAW_VOL_FEATURES`; trong `src/data/features.py` là mọi cột không thuộc `ID_COLS | TARGET_COLS`).
-- `C2b` (**9 cột** trên `01`): Loại 7 cột thể tích MRI gốc (`RAW_VOL_FEATURES`) khỏi `C2a`.
-- `C3` (**15 cột**): `C1` + `APOE4` + 5 cột mạng `Default` (`DEFAULT_NET_FEATURES`).
+- `C1` (`C1_FEATURES`, **9 cột**): `AGE`, `PTGENDER`, `PTEDUCAT` + 6 cột `*_ICV_ratio`.
+- `C2a` / `C2b` trong ablation Mục 4.1 (`report.md`): `C2a_Cortical_30` (**33 cột** trên bảng `03`, không có 6 tỉ lệ `*_ICV_ratio`) và `C2b_Cortical_Full` (**243 cột** trên bảng `03b`, gồm `C1` + 200 vùng Schaefer + 34 đặc trưng tổng hợp). *(Riêng trong `src/data/features.py` khi chạy bảng `01`, `C2a` = 16 cột gồm cả `RAW_VOL_FEATURES`, còn `C2b` = 9 cột `*_ICV_ratio`.)*
+- `C3` (`C3_FEATURES`, **15 cột**): `C1` + `APOE4` + 5 cột mạng `Default` (`DEFAULT_NET_FEATURES`).
 - `C4` / `C5` (`BASE_FEATURES`, **20 cột**): `C3` + 5 chỉ dấu sinh học (`ABETA`, `TAU`, `PTAU`, `AMYLOID_PET`, `FDG`).
-- `All27` (**27 cột**): `BASE_FEATURES` (20) + 7 cột thể tích MRI gốc (`RAW_VOL_FEATURES`).
+- `All27` (`ALL27_FEATURES`, **27 cột**): `BASE_FEATURES` (20) + 7 cột thể tích MRI gốc (`RAW_VOL_FEATURES`).
