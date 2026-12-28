@@ -95,15 +95,15 @@ Chia phân tầng theo DX giữ nguyên SYNTH_ID (SEED = 42):
 
 #### Bộ 3 chỉ số đánh giá thống nhất (tham khảo chuẩn TADPOLE Challenge, `docs/2002.03419v2.pdf`)
 Do lớp `AD` chỉ chiếm `16,03%`, `Accuracy` dễ bị đánh lừa bởi các lớp đa số (`MCI`, `CN`). Do đó, toàn bộ các bảng `3.3`, `4.1`, `4.3` và `4.4` dùng thống nhất **3 chỉ số** (kèm **`CV / OOF Macro-F1`** ở `3.3` và `4.4` để kiểm tra chọn mô hình không rò rỉ dữ liệu):
-* **Macro-F1 (chủ đạo):** Trung bình không trọng số của F1 trên 3 lớp `CN`, `MCI`, `AD` — cân bằng cả Precision và Recall, phạt nặng mô hình bỏ sót lớp hiếm `AD`.
+* **Macro-F1 (chủ đạo):** Trung bình không trọng số của F1 trên 3 lớp `CN`, `MCI`, `AD`, giúp cân bằng cả Precision và Recall đồng thời phạt nặng mô hình bỏ sót lớp hiếm `AD`.
 * **MAUC (Macro One-vs-Rest ROC-AUC):** Đo chất lượng **xếp hạng xác suất trước khi cắt ngưỡng** (độc lập với `OOF-Tuned`), phản ánh nội lực tách lớp của bản thân mô hình.
-* **BCA (Balanced Accuracy):** Trung bình Recall của 3 lớp **sau khi cắt ngưỡng** — dễ diễn giải lâm sàng (*"trung bình mỗi nhóm bệnh bắt đúng bao nhiêu %"*).
+* **BCA (Balanced Accuracy):** Trung bình Recall của 3 lớp **sau khi cắt ngưỡng**, giúp dễ diễn giải lâm sàng (*"trung bình mỗi nhóm bệnh bắt đúng bao nhiêu %"*).
 
 #### Giới thiệu 6 họ mô hình được đối chứng
-1. **Tuyến tính (`Baseline LR`, `LR Tuned`):** Logistic Regression trên dữ liệu chuẩn hóa `StandardScaler` với `class_weight="balanced"` — làm mốc chuẩn (*baseline*) dễ diễn giải và kiểm tra ranh giới tuyến tính.
+1. **Tuyến tính (`Baseline LR`, `LR Tuned`):** Logistic Regression trên dữ liệu chuẩn hóa `StandardScaler` với `class_weight="balanced"`, được dùng làm mốc chuẩn (*baseline*) dễ diễn giải và kiểm tra ranh giới tuyến tính.
 2. **Cây & GBDT (`RF`, `ET`, `HGB`, `LightGBM`, `CatBoost`):** Nhóm mô hình cây/boosting mạnh trên dữ liệu bảng; riêng `CatBoost` và `HGB` hỗ trợ xử lý `NaN` tự nhiên khi sang bảng `05`/`06`.
 3. **Xác suất cổ điển phi tuyến (`Spline_LogReg`, `Poly2_LogReg`, `QDA_Reg03`):** Mở rộng mô hình xác suất/tuyến tính bằng spline mượt, tương tác bậc 2 và biên quyết định bậc 2 để nắm bắt phi tuyến nhẹ trên tập nhỏ mà không cần cây hay GPU.
-4. **`GLM + Residual Boosting` (`GLM+XGB`, `GLM+CB`, `GLM+LGB`):** Ghép cây phần dư nông lên nền xác suất Logistic Regression — kết hợp tính ổn định hiệu chuẩn của mô hình tuyến tính với khả năng bắt phi tuyến cục bộ của GBDT.
+4. **`GLM + Residual Boosting` (`GLM+XGB`, `GLM+CB`, `GLM+LGB`):** Ghép cây phần dư nông lên nền xác suất Logistic Regression nhằm kết hợp tính ổn định hiệu chuẩn của mô hình tuyến tính với khả năng bắt phi tuyến cục bộ của GBDT.
 5. **Tabular Neural Networks (`RealMLP_TD`, `ModernNCA_Ens`):** Mạng nơ-ron thiết kế riêng cho dữ liệu bảng (nhúng số học PLR, chuẩn hóa và neighborhood metric learning) nhằm đối chứng với cây và mô hình nền tảng.
 6. **Tabular Foundation Models (`TabPFN v3.5`, `TabICL v2`, `Causilo 1.5`):** Mô hình Transformer **học theo ngữ cảnh (*in-context learning*)** được huấn luyện trước (*pretrain*) trên hàng triệu bảng dữ liệu tổng hợp. Riêng **`TabPFN v3.5`** đặc biệt phù hợp với bài toán y sinh cỡ nhỏ (`n ≈ 2.000`, `9–27` biến, nhiều nhiễu/chồng lấn) nhờ suy luận xác suất tốt, ít cần tinh chỉnh siêu tham số và xử lý được `NaN` tự nhiên.
 
@@ -139,25 +139,25 @@ Tất cả mô hình sử dụng **9 đặc trưng** (`AGE`, `PTGENDER`, `PTEDUC
 
 Để đảm bảo nhất quán và bám sát `guide.md`, kết quả và lỗi trên `test_01` ($n = 435$) được phân tích từ tổng quan đến chi tiết theo **3 tầng** (so sánh bằng `Macro-F1`/`MAUC`/`BCA`, số mẫu `n` và trung vị trực quan, không phụ thuộc kiểm định thống kê phức tạp):
 
-#### Tầng 1 — Đối chiếu 6 họ mô hình với `Baseline LR`
+#### Tầng 1: Đối chiếu 6 họ mô hình với `Baseline LR`
 
 ![Đối chiếu đại diện tốt nhất của 6 họ mô hình với Baseline LR trên test_01](results/part3_charts/01_part3_family_vs_baseline_lr.png)
 
-* **Tuyến tính (`Baseline LR`):** `5-fold CV = 0.4620`, `Test Macro-F1 = 0.4875`, `MAUC = 0.7225`, `BCA = 0.5424` — mốc chuẩn dễ diễn giải, nhưng biên quyết định thẳng hạn chế trên dữ liệu chồng lấn.
+* **Tuyến tính (`Baseline LR`):** `5-fold CV = 0.4620`, `Test Macro-F1 = 0.4875`, `MAUC = 0.7225`, `BCA = 0.5424`. Đây là mốc chuẩn dễ diễn giải nhưng biên quyết định thẳng bị hạn chế trên dữ liệu chồng lấn.
 * **Cây & GBDT (`ET_tuned`, `CatBoost`, `LGBM`, `RF_tuned`):** Đạt đỉnh ở `ET_tuned` (`0.5169`, `+0.0294`), theo sau là `CatBoost_tuned` (`0.5106`), `LGBM_tuned` (`0.5098`), `HGB` (`0.4990`) và `RF_tuned` (`0.4976`). Nhóm cây khó vượt ngưỡng `~0.51` vì phép cắt vuông góc theo từng trục kém phù hợp khi chỉ có 9 biến MRI liên tục chồng lấn mượt (ngoài ra `RF_default` bị overfit nặng và `CatBoost`/`LGBM` cho dự đoán rất giống nhau).
 * **Xác suất cổ điển phi tuyến (`Spline_LogReg`, `Poly2_LogReg`, `QDA_Reg03`):** `Spline_LogReg` đạt `0.5518` (`+0.0643`, `MAUC = 0.7275`, `BCA = 0.5518`) nhờ bẻ cong mượt biên quyết định mà vẫn ít overfit trên tập dữ liệu nhỏ.
 * **`GLM + Residual Boosting` (`GLM+XGB/CB/LGB`):** `GLM+XGB` đạt `0.5544` (`+0.0669`, `MAUC = 0.7231`, `BCA = 0.5581`) nhờ kết hợp nền xác suất tuyến tính ổn định với cây phần dư nông sửa các vùng phi tuyến cục bộ.
 * **Tabular Neural Networks (`ModernNCA_Ens`, `RealMLP_TD`):** `ModernNCA_Ens` đạt **`5-fold CV = 0.5023` (cao nhất toàn bảng trên CV)** và `Test Macro-F1 = 0.5513` (`+0.0638`), bắt đúng `117/194` ca `MCI`.
 * **Tabular Foundation Models (`TabPFN v3.5`, `TabICL v2`, `Causilo 1.5`):** Dẫn đầu toàn bảng với **`TabPFN v3.5 (OOF-Tuned)`** đạt **`Test Macro-F1 = 0.5743`** (`+0.0868`, `MAUC = 0.7350`, `BCA = 0.5689`; lưu ý riêng bước tối ưu ngưỡng `OOF-Tuned` giúp tăng từ `0.5229` lên `0.5743`).
 
-#### Tầng 2 — Đối chứng cấu trúc lỗi giữa 6 đại diện mô hình
+#### Tầng 2: Đối chứng cấu trúc lỗi giữa 6 đại diện mô hình
 
 ![So sánh phân bố lỗi trên test_01 giữa 6 đại diện mô hình](results/part3_charts/02_part3_error_comparison_6families.png)
 
-* **So sánh tổng lỗi & lỗi nhảy cóc `AD ↔ CN`:** `TabPFN v3.5` sai ít nhất (`181/435 = 41,6%`, `12` ca `AD ↔ CN`), tiếp theo là **`ModernNCA_Ens` (`188` lỗi, `11` ca `AD ↔ CN` — thấp nhất trong 6 họ)**, `Spline_LogReg` (`191` lỗi, `17` ca), `GLM+XGB` (`194` lỗi, `14` ca), `ET_tuned` (`201` lỗi, `17` ca), và kém nhất là `Baseline LR` (`217` lỗi, **`36` ca `AD ↔ CN`**, gấp `3×` `TabPFN v3.5` và `3,3×` `ModernNCA_Ens`).
-* **Chồng lấn lỗi:** Cả 6 họ mô hình khác bản chất này **sai giống nhau trên `130` ca** — xác nhận phần lỗi cốt lõi đến từ sự chồng lấn thông tin của dữ liệu MRI đơn thuần thay vì thuật toán.
+* **So sánh tổng lỗi & lỗi nhảy cóc `AD ↔ CN`:** `TabPFN v3.5` sai ít nhất (`181/435 = 41,6%`, `12` ca `AD ↔ CN`), tiếp theo là **`ModernNCA_Ens` (`188` lỗi, `11` ca `AD ↔ CN`, thấp nhất trong 6 họ)**, `Spline_LogReg` (`191` lỗi, `17` ca), `GLM+XGB` (`194` lỗi, `14` ca), `ET_tuned` (`201` lỗi, `17` ca), và kém nhất là `Baseline LR` (`217` lỗi, **`36` ca `AD ↔ CN`**, gấp `3×` `TabPFN v3.5` và `3,3×` `ModernNCA_Ens`).
+* **Chồng lấn lỗi:** Cả 6 họ mô hình khác bản chất này **sai giống nhau trên `130` ca**, điều này xác nhận phần lỗi cốt lõi đến từ sự chồng lấn thông tin của dữ liệu MRI đơn thuần thay vì thuật toán.
 
-#### Tầng 3 — Giải phẫu trực quan nguyên nhân lỗi trên mô hình dẫn đầu (`TabPFN v3.5`)
+#### Tầng 3: Giải phẫu trực quan nguyên nhân lỗi trên mô hình dẫn đầu (`TabPFN v3.5`)
 
 ![Permutation Feature Importance và phân bố 181 ca sai của TabPFN v3.5](results/part3_charts/03_tabpfn_feature_importance_and_errors.png)
 
@@ -180,7 +180,7 @@ Tất cả mô hình sử dụng **9 đặc trưng** (`AGE`, `PTGENDER`, `PTEDUC
 | AD->CN vs CN->CN (1.219) | SYN_INT_000214 (AD -> CN) | SYN_INT_001888 (CN -> CN) | Ca AD thậm chí có Hippocampus lớn hơn (0.00467 vs 0.00436); chỉ phân biệt được nhờ MMSE (19.39 vs 29.32), ABETA (659.4 vs 779.7) và PTAU (29.95 vs 20.83). |
 | MCI->CN vs MCI->MCI (1.080) | SYN_INT_001922 (MCI -> CN) | SYN_INT_000784 (MCI -> MCI) | Giống nhau trên 8/9 biến (Hippocampus 0.004371 vs 0.004378), chỉ lệch ở biến số #1 Ventricles_ICV_ratio (0.0198 vs 0.0253) làm nhãn lật sang CN. |
 
-* **Kết luận chuyển sang Phần 4:** Dù các họ mô hình mới cải thiện rất rõ so với `Baseline LR` (`+0.03` đến `+0.09` Test Macro-F1), điểm **5-fold CV** đều hội tụ quanh **`~0.49–0.50`** và **cả 6 họ mô hình đều sai giống nhau trên `130` ca** ở 9 biến MRI — khẳng định cần bổ sung dữ liệu đa phương thức (`APOE4`, vỏ não, CSF/PET) ở Phần 4.
+* **Kết luận chuyển sang Phần 4:** Dù các họ mô hình mới cải thiện rất rõ so với `Baseline LR` (`+0.03` đến `+0.09` Test Macro-F1), điểm **5-fold CV** đều hội tụ quanh **`~0.49–0.50`** và **cả 6 họ mô hình đều sai giống nhau trên `130` ca** ở 9 biến MRI. Điều này khẳng định cần bổ sung dữ liệu đa phương thức (`APOE4`, vỏ não, CSF/PET) ở Phần 4.
 
 ---
 
@@ -194,7 +194,7 @@ Tất cả mô hình sử dụng **9 đặc trưng** (`AGE`, `PTGENDER`, `PTEDUC
 * **Thiết kế kiểm soát:**
   * **Yếu tố giữ cố định:** Cùng tập chia phân tầng theo `SYNTH_ID` (`SEED = 42`, `dev = 1.740`, `test = 435`), cùng quy trình 5-fold Stratified CV, cùng bộ tối ưu ngưỡng xác suất `OOF-Tuned` (Nelder-Mead tối đa hóa Macro-F1 trên OOF), và đánh giá thống nhất trên **3 chỉ số (`Macro-F1`, `MAUC`, `BCA`)**.
   * **Yếu tố thay đổi:** 6 cấu hình đặc trưng đầu vào và **6 họ mô hình** (**`Baseline LR`** làm mốc chuẩn, **`TabPFN v3.5`**, **`GLM+XGB`**, **`Spline_LogReg`**, **`ET_tuned`**, và **`ModernNCA_Ens`** chạy trên Colab GPU T4; riêng `CatBoost_tuned` giữ bổ sung ở Mục 4.3 để khảo sát xử lý `NaN` tự nhiên trên ngoại viện `06`):
-    * **`C1_MRI_Baseline` (9 biến, bảng `01`):** Nhân khẩu học (`AGE`, `PTGENDER`, `PTEDUCAT`) + 6 tỉ lệ `*_ICV_ratio` — làm mốc đối chứng từ Phần 3.
+    * **`C1_MRI_Baseline` (9 biến, bảng `01`):** Nhân khẩu học (`AGE`, `PTGENDER`, `PTEDUCAT`) + 6 tỉ lệ `*_ICV_ratio`, đóng vai trò mốc đối chứng từ Phần 3.
     * **`C2a_Cortical_30` (33 biến, bảng `03`):** Nhân khẩu học + 30 vùng độ dày vỏ não rút gọn (`Limbic`/`Cont`, **bị mất** 6 tỉ lệ `*_ICV_ratio`).
     * **`C2b_Cortical_Full` (243 biến, bảng `03b`):** Giữ toàn bộ `C1` + 200 vùng độ dày vỏ não Schaefer + 34 đặc trưng tổng hợp/mạng lưới Yeo.
     * **`C3_MRI_APOE_Default` (15 biến, bảng `04` rút gọn):** `C1` + gen `APOE4` + 5 đặc trưng mạng lưới `Default` (chưa có CSF/PET).
@@ -205,16 +205,16 @@ Tất cả mô hình sử dụng **9 đặc trưng** (`AGE`, `PTGENDER`, `PTEDUC
 
 | Cấu hình (số biến) | `Baseline LR` *(Mốc)* | `TabPFN v3.5` | `GLM+XGB` | `Spline_LogReg` | `ET_tuned` | `ModernNCA_Ens` *(GPU)* |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`C1` — MRI (`9`)** *F1* | 0.5495 *(Def: 0.4875)* | **0.5743** | 0.5457 | 0.5525 | 0.5136 | 0.5514 |
-| **`C2a` — Vỏ não (`33`)** *F1* | 0.4509 | **0.4545** | 0.4330 | 0.4484 | 0.4248 | 0.4234 |
-| **`C2b` — Vỏ não đầy đủ (`243`)** *F1* | 0.6444 *(Def: 0.6489)* | — | **0.6513** | 0.5584 | 0.5471 | 0.5341 |
-| **`C3` — +`APOE4`/`Default` (`15`)** *F1* | **0.5577** | 0.5436 | 0.5414 | 0.5275 | 0.5260 | 0.4996 |
-| **`C4` — Đủ CSF/PET (`20`)** *F1* | 0.6110 | **0.6187** | 0.6151 | 0.6118 | 0.6030 | 0.5406 |
-| **`C5` — Thiếu CSF/PET (`20`)** *F1* | **0.6200** | 0.6088 | 0.6113 | 0.5978 | 0.6046 | 0.5654 |
-| **`C1` — MRI (`9`)** *MAUC / BCA* | 0.7224 / 0.5494 | **0.7351 / 0.5689** | 0.7229 / 0.5481 | 0.7275 / 0.5608 | 0.7137 / 0.5192 | 0.7138 / 0.5429 |
-| **`C2b` — Vỏ não (`243`)** *MAUC / BCA* | **0.8266** / 0.6281 | — | 0.8259 / **0.6477** | 0.7808 / 0.5607 | 0.7521 / 0.5649 | 0.7431 / 0.5363 |
-| **`C4` — Đủ CSF/PET (`20`)** *MAUC / BCA* | 0.8090 / 0.6071 | **0.8185** / 0.6208 | 0.8108 / **0.6264** | 0.8022 / 0.6150 | 0.7942 / 0.6047 | 0.7701 / 0.5349 |
-| **`C5` — Thiếu CSF/PET (`20`)** *MAUC / BCA* | 0.7993 / 0.6119 | **0.8110** / 0.6141 | 0.8027 / 0.6025 | 0.7974 / 0.5880 | 0.7860 / **0.6160** | 0.7707 / 0.5602 |
+| **`C1`: MRI (`9`)** *F1* | 0.5495 *(Def: 0.4875)* | **0.5743** | 0.5457 | 0.5525 | 0.5136 | 0.5514 |
+| **`C2a`: Vỏ não (`33`)** *F1* | 0.4509 | **0.4545** | 0.4330 | 0.4484 | 0.4248 | 0.4234 |
+| **`C2b`: Vỏ não đầy đủ (`243`)** *F1* | 0.6444 *(Def: 0.6489)* | N/A | **0.6513** | 0.5584 | 0.5471 | 0.5341 |
+| **`C3`: +`APOE4`/`Default` (`15`)** *F1* | **0.5577** | 0.5436 | 0.5414 | 0.5275 | 0.5260 | 0.4996 |
+| **`C4`: Đủ CSF/PET (`20`)** *F1* | 0.6110 | **0.6187** | 0.6151 | 0.6118 | 0.6030 | 0.5406 |
+| **`C5`: Thiếu CSF/PET (`20`)** *F1* | **0.6200** | 0.6088 | 0.6113 | 0.5978 | 0.6046 | 0.5654 |
+| **`C1`: MRI (`9`)** *MAUC / BCA* | 0.7224 / 0.5494 | **0.7351 / 0.5689** | 0.7229 / 0.5481 | 0.7275 / 0.5608 | 0.7137 / 0.5192 | 0.7138 / 0.5429 |
+| **`C2b`: Vỏ não (`243`)** *MAUC / BCA* | **0.8266** / 0.6281 | N/A | 0.8259 / **0.6477** | 0.7808 / 0.5607 | 0.7521 / 0.5649 | 0.7431 / 0.5363 |
+| **`C4`: Đủ CSF/PET (`20`)** *MAUC / BCA* | 0.8090 / 0.6071 | **0.8185** / 0.6208 | 0.8108 / **0.6264** | 0.8022 / 0.6150 | 0.7942 / 0.6047 | 0.7701 / 0.5349 |
+| **`C5`: Thiếu CSF/PET (`20`)** *MAUC / BCA* | 0.7993 / 0.6119 | **0.8110** / 0.6141 | 0.8027 / 0.6025 | 0.7974 / 0.5880 | 0.7860 / **0.6160** | 0.7707 / 0.5602 |
 
 #### 4 phát hiện chính rút ra từ đối chứng 6 họ mô hình với `Baseline LR`
 
@@ -231,7 +231,7 @@ Tất cả mô hình sử dụng **9 đặc trưng** (`AGE`, `PTGENDER`, `PTEDUC
 
 ### 4.2 Hướng nghiên cứu ưu tiên
 
-* **Hướng ưu tiên số 1 — Kiểm chứng ngoại viện & thích ứng miền trên `06_external_hospital.csv` (External Validation under Domain Shift & Heavy Missingness):**
+* **Hướng ưu tiên số 1: Kiểm chứng ngoại viện & thích ứng miền trên `06_external_hospital.csv` (External Validation under Domain Shift & Heavy Missingness):**
   * **Cơ sở từ phát hiện trước đó:** EDA cho thấy `06_external_hospital.csv` (`2.175` mẫu, `0 SYNTH_ID` trùng với `01`–`05`) có tuổi trung bình cao hơn rõ rệt (`75.35` so với `73.46` ở `04`/`05`) và tỷ lệ thiếu 5 biến CSF/PET tăng lên **`22.90%–24.60%`** (gấp ~1,5 lần bảng `05`, với `192` ca thiếu ≥ 3 biomarker). Đồng thời, đối chứng `C5` vừa chỉ ra sự phân hóa rõ rệt giữa `CatBoost` và `TabPFN` khi số biomarker bị thiếu ≥ 2.
   * **Giả thuyết:** Khi chuyển sang bệnh viện ngoài có dịch chuyển tuổi và tỷ lệ thiếu biomarker nặng hơn, mô hình cây cổ điển (`CatBoost_tuned` native `NaN` và `ET_tuned` `Median + Indicator`) sẽ ít sụt `Macro-F1` ở phân nhóm thiếu nhiều biomarker hơn `TabPFN v3.5`, và một **ensemble lai có nhận thức mức độ thiếu** (`TabPFN + CatBoost`, vốn có 64/435 ca dự đoán khác nhau ở `C5`) sẽ tối ưu đồng thời `Macro-F1`, `MAUC` và an toàn `AD ↔ CN`.
   * **Thí nghiệm đề xuất:** Huấn luyện trên toàn bộ dữ liệu nội bộ (`05_multimodal_missing.csv`, $n = 2.175$), đánh giá khóa cứng trên `06_external_hospital.csv` ($n = 2.175$) cho `CatBoost_tuned` (Native `NaN` vs `Median+Indicator`), `ET_tuned` và `TabPFN v3.5` (chạy bổ sung trên Kaggle GPU), giải phẫu sai số theo nhóm tuổi (`AGE`) và số biomarker thiếu (`0, 1, 2, ≥ 3`).
@@ -280,7 +280,7 @@ Thực thi đúng đề xuất ở Mục 4.2, toàn bộ **3 họ mô hình (`Ta
 
 ![So sánh phân loại 929 lỗi E1–E5 giữa CatBoost, ET và TabPFN](results/part4_ext06_outputs/fig_3m_1_error_taxonomy_comparison.png)
 
-  1. **So với mốc `Baseline_LR_C5` (`0.5430`, `MAUC = 0.7328`, `61` ca `AD ↔ CN` — [run_ext06_lr_c5.py](src/launch_benchmarks/run_ext06_lr_c5.py)):** `Blend_TabPFN_C5` vượt rõ (**`+0.0155` F1**, `+0.0170` MAUC), `CatBoost_C5_MedianInd` nhỉnh nhẹ (`+0.0041` F1), còn `ET_C5_MedianInd` (`-0.0064`) và `CatBoost_C4_Native` (`-0.0491`, `110` ca `AD ↔ CN` do lệ thuộc `AMYLOID_PET`) kém hơn baseline.
+  1. **So với mốc `Baseline_LR_C5` (`0.5430`, `MAUC = 0.7328`, `61` ca `AD ↔ CN`, xem [run_ext06_lr_c5.py](src/launch_benchmarks/run_ext06_lr_c5.py)):** `Blend_TabPFN_C5` vượt rõ (**`+0.0155` F1**, `+0.0170` MAUC), `CatBoost_C5_MedianInd` nhỉnh nhẹ (`+0.0041` F1), còn `ET_C5_MedianInd` (`-0.0064`) và `CatBoost_C4_Native` (`-0.0491`, `110` ca `AD ↔ CN` do lệ thuộc `AMYLOID_PET`) kém hơn baseline.
   2. **`TabPFN v3.5` dẫn đầu toàn diện trên `06`:** `Blend_TabPFN_C5` đạt đỉnh `Macro-F1 = 0.5585`; `TabPFN_C5_IterImp` đạt đỉnh `MAUC = 0.7505`, `AD ↔ CN = 42`.
   3. **Trần hiệu năng khi khóa `MMSE`:** Nhóm `E2` gần như không cứu được (`4.3%–5.7%`), cho thấy khó vượt xa `~0.56` trên `06` nếu thiếu nhận thức (`MMSE`).
 
@@ -292,7 +292,7 @@ Thực thi đúng đề xuất ở Mục 4.2, toàn bộ **3 họ mô hình (`Ta
 
 | Mô hình / Cấu hình (`All27`, `OOF-Tuned`) | Thiết lập CV | OOF F1 | Ext06 F1 ↑ | `Δ` vs LR | Ext06 MAUC ↑ | Ext06 BCA ↑ |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`Blend 0.7×TabPFN v3.5 Thinking + 0.3×CB_3Seed_All27`** | 5/10-fold | 0.6005 | **0.5646** | **+0.0209** | **0.7621** | — |
+| **`Blend 0.7×TabPFN v3.5 Thinking + 0.3×CB_3Seed_All27`** | 5/10-fold | 0.6005 | **0.5646** | **+0.0209** | **0.7621** | N/A |
 | **`Blend_CB3Seed+StackLocal`** ([run_ext06_boosted.py](src/launch_benchmarks/run_ext06_boosted.py)) | 10-fold | 0.5969 | **0.5646** | **+0.0209** | 0.7586 | **0.5590** |
 | **`ModernNCA_Ens_All27`** *(GPU, #1 mô hình đơn)* | 5-fold | 0.5850 | 0.5636 | +0.0199 | 0.7523 | 0.5568 |
 | **`TabPFN v3.5 Thinking (max)`** ([tabpfn_thinking_summary_All27_max.csv](results/part4_tabpfn_thinking_outputs/tabpfn_thinking_summary_All27_max.csv)) | 5-fold | 0.5990 | 0.5615 | +0.0178 | 0.7611 | 0.5521 |
