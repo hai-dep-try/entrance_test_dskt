@@ -44,14 +44,18 @@
 * Phân bố dev_01: CN = 686 (39,43%), MCI = 775 (44,54%), AD = 279 (16,03%).
 * Phân bố test_01: CN = 172, MCI = 194, AD = 69 (0 ID trùng giữa dev và test).
 
-**3 phát hiện chính trên tập phát triển `dev_01`:**
+**3 phát hiện chính trên tập phát triển `dev_01` (đối chiếu thêm `dev_04`):**
 
 ![EDA trên dev_01: mất cân bằng lớp, chồng lấn MCI và đa cộng tuyến ICV](results/part1_eda_charts/01_eda_dev01_story.png)
 
+![Phân bố toàn bộ 9 đặc trưng Bảng 01 theo nhãn DX (dev_01, n=1.740)](results/part1_eda_charts/02_eda_dev01_all_features.png)
+
+![Phân bố 8 đặc trưng đa phương thức mới trên Bảng 04 theo nhãn DX (dev_04, n=1.740)](results/part1_eda_charts/03_eda_dev04_multimodal_features.png)
+
 1. **Mất cân bằng lớp `DX`:** `AD` chỉ chiếm `16,03%` (`n=279`), kém xa `MCI` (`44,54%`) và `CN` (`39,43%`).  
    **Quyết định:** chia `stratify=DX`, đánh giá bằng `Macro-F1`/`BCA`/Recall từng lớp và cân nhắc `class_weight="balanced"`.
-2. **Teo não đơn điệu nhưng `MCI` chồng lấn mạnh:** `Hippocampus`/`Entorhinal` giảm và `Ventricles` tăng dần từ `CN → MCI → AD`, nhưng `std` nội bộ lớn hơn khoảng cách trung bình giữa các lớp ($\Delta\text{mean}/\text{std} \approx 0{,}63$); thang đo chênh tới $10^9$ lần.  
-   **Quyết định:** giữ bộ 3 biến teo não cốt lõi, chuẩn hóa `StandardScaler`, kiểm chứng giả thuyết chồng lấn `MCI` ở Phần 3.4.
+2. **Teo não đơn điệu nhưng `MCI` chồng lấn mạnh:** Trên `dev_01`, `Hippocampus/ICV` (`1,18`), `Entorhinal/ICV` (`1,14`), `MidTemp/ICV` (`0,93`) và `Ventricles/ICV` (`0,92`) tách lớp tốt hơn rõ so với `AGE` (`0,46`) hay `PTEDUCAT` (`0,02`); thang đo chênh tới $10^9$ lần. Khi mở rộng sang `dev_04`, **`AMYLOID_PET` (`1,62`) và `ABETA` (`1,21`)** cùng gen `APOE4` (tỷ lệ mang `≥ 1` alen tăng từ `26,1%` ở `CN` lên `68,8%` ở `AD`) tách lớp mạnh vượt trội, trong khi `Default_asymmetry` (`0,17`) rất yếu.  
+   **Quyết định:** giữ bộ biến teo não cốt lõi, chuẩn hóa `StandardScaler`, kiểm chứng giả thuyết chồng lấn `MCI` ở Phần 3.4 và mở rộng đa phương thức ở Phần 4.
 3. **Đa cộng tuyến gốc vs `*_ICV_ratio` & nhiễu cỡ hộp sọ:** Tương quan rất cao (`r = 0,84–0,98`) và `ICV` Nam (`1,546M`) > Nữ (`1,513M`).  
    **Quyết định:** ưu tiên dùng `*_ICV_ratio` trong mô hình tuyến tính, tránh đưa đồng thời cả 2 nhóm biến.
 
