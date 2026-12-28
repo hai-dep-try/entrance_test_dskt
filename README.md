@@ -26,7 +26,7 @@ entrance_test_dskt/
 ├── README.md
 ├── requirements.txt                   # Phiên bản thư viện CPU đã kiểm chứng
 ├── requirements-gpu.txt               # Thư viện bổ sung cho nhánh GPU (Kaggle/Colab)
-├── guide.md / report.md / qa_notes.md
+├── guide.md / report.md
 ├── data/                              # 7 tệp CSV gốc (tự hỗ trợ cả data/ và data/entrance_test/)
 ├── docs/                              # Tài liệu tham khảo (ADNI, Schaefer 2018, TADPOLE, TabPFN, ModernNCA)
 ├── src/                               # Kiến trúc lõi kiểu LeoGrin/tabular-benchmark

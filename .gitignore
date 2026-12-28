@@ -21,3 +21,6 @@ catboost_info/
 *.fdb_latexmk
 *.synctex.gz
 report.pdf
+
+# Personal Q&A study notes (keep local only)
+qa_notes.md
