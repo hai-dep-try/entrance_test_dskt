@@ -83,7 +83,7 @@ Các biến thể tích MRI đo bằng phân đoạn ảnh T1-weighted (theo quy
   - `03b_cortical_thickness_full.csv`: Có đầy đủ **200 vùng** (`100 LH_` + `100 RH_`) cùng **34 cột tổng hợp**:
     - 7 cột `LH_<Network>_mean` và 7 cột `RH_<Network>_mean`: Trung bình độ dày vỏ não theo từng mạng ở mỗi bán cầu.
     - 7 cột `Bilateral_<Network>_mean`: Trung bình hai bán cầu của từng mạng.
-    - 7 cột `<Network>_asymmetry`: Chỉ số bất đối xứng trái–phải theo công thức $\frac{\text{LH\_mean} - \text{RH\_mean}}{(\text{LH\_mean} + \text{RH\_mean}) / 2}$ (sai lệch kiểm chứng $\le 4{,}22 \times 10^{-8}$).
+    - 7 cột `<Network>_asymmetry`: Chỉ số bất đối xứng trái–phải.
     - 4 cột tiểu vùng DMN: `Default_Temporal_mean`, `Default_Parietal_mean`, `Default_pCunPCC_mean`, `Default_PHC_mean`.
     - `Default_combined_mean` và `Global_cortical_mean` (trung bình toàn vỏ não).
   - `04`, `05`, `06`: Chỉ giữ **5 cột tổng hợp của mạng `Default`** (`LH_Default_mean`, `RH_Default_mean`, `Bilateral_Default_mean`, `Default_asymmetry`, `Default_combined_mean`).
