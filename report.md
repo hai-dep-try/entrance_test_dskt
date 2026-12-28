@@ -99,6 +99,11 @@ Do lớp `AD` chỉ chiếm `16,03%`, `Accuracy` dễ bị đánh lừa bởi c�
 * **MAUC (Macro One-vs-Rest ROC-AUC):** Đo chất lượng **xếp hạng xác suất trước khi cắt ngưỡng** (độc lập với `OOF-Tuned`), phản ánh nội lực tách lớp của bản thân mô hình.
 * **BCA (Balanced Accuracy):** Trung bình Recall của 3 lớp **sau khi cắt ngưỡng**, giúp dễ diễn giải lâm sàng (*"trung bình mỗi nhóm bệnh bắt đúng bao nhiêu %"*).
 
+#### Động lực lựa chọn mô hình (hành trình khám phá của em)
+Ban đầu em xuất phát từ mốc tuyến tính `Baseline LR`, các mô hình xác suất cổ điển (`Spline_LogReg`, `Poly2_LogReg`, `QDA_Reg03`) và nhóm cây/GBDT quen thuộc (`RF`, `ET`, `HGB`, `LightGBM`, `CatBoost`). Khi nhận thấy nhóm mô hình này chững lại quanh ngưỡng `~0.49–0.52` trên 9 biến MRI liên tục chồng lấn, em tìm đọc các nguồn bên ngoài để mở rộng không gian giả thuyết:
+* **Từ bảng benchmark TALENT:** Em biết đến hai nhánh hiện đại cho dữ liệu bảng cỡ nhỏ (`n ≈ 2.000`), gồm nhóm **Tabular Foundation Models** (`TabPFN v3.5`, `TabICL v2`, `Causilo 1.5`) và nhóm **mạng nơ-ron chuyên xử lý dữ liệu bảng** (`ModernNCA_Ens`, `RealMLP_TD`). Kết hợp với bài báo của Ye và cộng sự (2026) trên dữ liệu ADNI/TADPOLE, em thấy `TabPFN` rất phù hợp cho bài toán thiếu dữ liệu và cần tối ưu ngưỡng xác suất (`OOF-Tuned`) để cải thiện các lớp thiểu số.
+* **Từ giải pháp hạng 2 trên Kaggle (Playground S6E11):** Em học được ý tưởng **`GLM + Residual Boosting`**: dùng hồi quy Logistic làm nền xác suất tuyến tính ổn định, sau đó để các cây boosting nông (độ sâu 2 đến 3) chỉ sửa phần sai lệch phi tuyến còn sót lại. Từ gợi ý này, em triển khai `GLM+XGB`, `GLM+CB` và `GLM+LGB` ở cả Phần 3 lẫn kiểm chứng ngoại viện `06` ở Phần 4.
+
 #### Giới thiệu 6 họ mô hình được đối chứng
 1. **Tuyến tính (`Baseline LR`, `LR Tuned`):** Logistic Regression trên dữ liệu chuẩn hóa `StandardScaler` với `class_weight="balanced"`, được dùng làm mốc chuẩn (*baseline*) dễ diễn giải và kiểm tra ranh giới tuyến tính.
 2. **Cây & GBDT (`RF`, `ET`, `HGB`, `LightGBM`, `CatBoost`):** Nhóm mô hình cây/boosting mạnh trên dữ liệu bảng; riêng `CatBoost` và `HGB` hỗ trợ xử lý `NaN` tự nhiên khi sang bảng `05`/`06`.
@@ -300,6 +305,9 @@ Thực thi trực tiếp hướng kiểm chứng ngoại viện trên `06_extern
 2. Schaefer, A. et al. (2018). *Local-Global Parcellation of the Human Cerebral Cortex from Intrinsic Functional Connectivity MRI*. **Cerebral Cortex**, 28(9), 3095–3114. DOI: 10.1093/cercor/bhx179 (docs/bhx179.pdf).
 3. Marinescu, R. V. et al. (2020/2021). *TADPOLE Challenge: Prediction of Longitudinal Evolution in Alzheimer's Disease* (docs/2001.09016v1.pdf, docs/2002.03419v2.pdf).
 4. Valverde, S. et al. *Assessing the Accuracy and Reproducibility of PARIETAL: A Deep Learning Brain Extraction Algorithm* (docs/Assessing_the_Accuracy_and_Reproducibili.pdf).
+5. Ye, H.-J., Yin, H.-H., & Zhan, D.-C. (2024). *Modern Neighborhood Components Analysis: A Deep Tabular Baseline Two Decades Later*. arXiv:2407.03257 (docs/2407.03257v1.pdf).
+6. Ye, B. et al. (2026). *Evaluating TabPFN for Mild Cognitive Impairment to Alzheimer's Disease Conversion in Data-Limited Settings*. arXiv:2604.27195 (docs/2604.27195v2.pdf).
+7. Kaggle Playground Series S6E11, 2nd Place Solution Writeup (ý tưởng `GLM + Residual Boosting`): https://www.kaggle.com/competitions/playground-series-s6e11/writeups/2nd-place-solution.
 
 ### Phụ lục: Nhật ký sử dụng LLM & Ví dụ tự kiểm chứng
 * **Công cụ & Câu hỏi đã dùng:** Tra cứu từ điển biến ADNIMERGE (FreeSurfer, Elecsys CSF, PET SUVR) và quy ước đặt tên 200 vùng vỏ não Schaefer 2018 (LH_/RH_, 7 mạng lưới Yeo).
