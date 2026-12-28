@@ -298,10 +298,13 @@ Thực thi trực tiếp hướng kiểm chứng ngoại viện trên `06_extern
 
 #### 5 ca bệnh đặc trưng cả 6/6 họ mô hình đều đoán sai giống nhau trên `06`
 
-*(Nguồn: [part4_ext06_5_shared_error_cases.csv](results/part4_charts/part4_ext06_5_shared_error_cases.csv); giá trị `MMSE` chỉ dùng đối chiếu hậu kiểm, bị khóa khỏi đầu vào mô hình.)*
+*(Nguồn: [part4_ext06_5_shared_error_cases.csv](results/part4_charts/part4_ext06_5_shared_error_cases.csv); bảng đặt kèm **trung vị chuẩn của 3 lớp** trên `06` để tiện đối chiếu trực tiếp, còn `MMSE` chỉ dùng hậu kiểm, bị khóa khỏi đầu vào mô hình.)*
 
 | ID (Thật → 6/6 đoán) | P(sai) TB | Tuổi | Hippo/ICV | Vent/ICV | ABETA / TAU | PET | MMSE (ẩn) & Lý do sai |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| *Trung vị **CN** (`n = 824`)* | N/A | *74.7* | *0.00460* | *0.02280* | *847.1 / 256.9* | *1.394* | ***28.56*** *(mức nhận thức bình thường)* |
+| *Trung vị **MCI** (`n = 974`)* | N/A | *75.5* | *0.00440* | *0.02580* | *783.4 / 267.9* | *1.457* | ***24.19*** *(suy giảm nhận thức nhẹ)* |
+| *Trung vị **AD** (`n = 377`)* | N/A | *76.4* | *0.00420* | *0.02780* | *692.8 / 288.0* | *1.525* | ***18.51*** *(sa sút trí tuệ Alzheimer)* |
 | `SYN_EXT_001312` (`AD → CN`) | 0.841 | 75.1 | 0.00493 | 0.03088 | 1000.6 / 140.9 | 1.323 | **18.14** (`AD`): biomarker giống `CN` (`ABETA` cao, `TAU` thấp). |
 | `SYN_EXT_001045` (`CN → AD`) | 0.721 | 78.5 | 0.00421 | 0.03525 | 612.1 / 247.5 | 1.607 | **27.97** (`CN`): não teo và `PET` cao giống hệt `AD`. |
 | `SYN_EXT_000734` (`AD → MCI`) | 0.633 | 72.3 | 0.00464 | 0.02474 | 799.4 / 249.6 | 1.408 | **19.52** (`AD`): toàn bộ MRI/CSF/PET nằm vùng `CN–MCI`. |
