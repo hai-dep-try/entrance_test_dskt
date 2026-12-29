@@ -24,3 +24,6 @@ report.pdf
 
 # Personal Q&A study notes (keep local only)
 qa_notes.md
+
+# Raw datasets (excluded from GitHub for data privacy; keep local only)
+data/*.csv
